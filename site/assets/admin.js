@@ -26,7 +26,7 @@
     const rows = orders.filter(o => filter === 'alle' || o.status === filter);
     $('list').innerHTML = rows.length ? rows.map(o => `
       <article class="o">
-        <header><span class="code">${esc(o.order_code)}</span><span class="pill s-${esc(o.status)}">${esc(o.status)}</span>${o.preorder ? '<span class="pill pre">pre-order</span>' : ''}
+        <header><span class="code">${esc(o.order_code)}</span><span class="pill s-${esc(o.status)}">${esc(o.status)}</span>${o.preorder ? '<span class="pill pre">pre-order</span>' : ''}${o.paid_claimed_at && o.status === 'nieuw' ? '<span class="pill claim">klant zegt: betaald</span>' : ''}
           <span class="when">${esc(new Date(o.created_at).toLocaleString('nl-BE', { dateStyle: 'medium', timeStyle: 'short' }))}</span></header>
         <div class="grid">
           <div><small>Klant</small>${esc(o.customer_name)}<br><a class="mail" href="mailto:${esc(o.email)}?subject=${encodeURIComponent('Je Christmas BOT ' + o.order_code)}">${esc(o.email)}</a></div>

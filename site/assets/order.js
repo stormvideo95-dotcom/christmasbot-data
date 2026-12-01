@@ -375,8 +375,9 @@
       $('okTitle').textContent = wasPre ? 'Bedankt voor je pre-order!' : 'Bedankt voor je bestelling!';
       $('okText').textContent = `${wasPre ? 'Pre-order' : 'Bestelling'} van ${eur(res.total_cents)}. Levering naar ${whereTxt()}, ${etaTxt()}. Bewaar je bestelnummer.`;
       steps.forEach(s => s.hidden = true); $('ok').hidden = false; hop = 1;
-      showPay(res);
-      loadStock(); placed();
+      showPay(res); LAST = res; loadStock();
+      if (PAYOK) { $('payPanel').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); $('paidBtn').focus({ preventScroll: true }); }
+      else placed();
     }).catch(err => {
       const msg = err && err.message ? err.message : 'Er ging iets mis';
       if (/kortingscode/i.test(msg)) { DISC = null; $('promo').disabled = false; $('promoBtn').textContent = 'Toepassen'; promoMsg(msg + '.', 'no'); update(); }
@@ -431,13 +432,19 @@
   $('promo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyPromo(); } });
   /* ---------- order placed: BOT goes into its box ---------- */
   let animStart = 0, animOn = false;
-  function placed() {
-    $('celTitle').textContent = 'Bestelling geplaatst!';
+  let LAST = null;
+  $('paidBtn').addEventListener('click', () => {
+    const b = $('paidBtn'); b.classList.add('done'); b.firstChild.textContent = 'Bedankt! ';
+    if (LAST) rpc('cb_claim_paid', { p_code: LAST.code, p_ref: LAST.pay_ref }).catch(() => {});
+    placed(true);
+  });
+  function placed(paid) {
+    $('celTitle').textContent = paid ? 'Bedankt voor je betaling!' : 'Bestelling geplaatst!';
     $('celebrate').hidden = false; $('celClose').hidden = true; $('celText').textContent = 'Je BOT gaat in zijn doosje…'; document.body.style.overflow = 'hidden';
-    setTimeout(() => { $('celText').textContent = (PAYOK ? 'Nu nog betalen met je bank-app.' : `Je krijgt binnen 24 uur een betaallink via ${chan === 'whatsapp' ? 'WhatsApp' : 'mail'}.`) + ` Verwachte levering: ${etaTxt()}.`; $('celClose').firstChild.textContent = PAYOK ? 'Naar betalen ' : 'Verder '; $('celClose').hidden = false; $('celClose').focus(); }, RM ? 0 : 3700);
+    setTimeout(() => { $('celText').textContent = (paid ? 'Storm kijkt je betaling na en maakt je BOT klaar.' : PAYOK ? 'Nu nog betalen met je bank-app.' : `Je krijgt binnen 24 uur een betaallink via ${chan === 'whatsapp' ? 'WhatsApp' : 'mail'}.`) + ` Verwachte levering: ${etaTxt()}.`; $('celClose').firstChild.textContent = 'Verder '; $('celClose').hidden = false; $('celClose').focus(); }, RM ? 0 : 3700);
     animStart = performance.now(); animOn = true; requestAnimationFrame(boxFrame);
   }
-  $('celClose').addEventListener('click', () => { $('celebrate').hidden = true; animOn = false; document.body.style.overflow = ''; $(PAYOK ? 'payPanel' : 'ok').scrollIntoView({ block: 'center' }); });
+  $('celClose').addEventListener('click', () => { $('celebrate').hidden = true; animOn = false; document.body.style.overflow = ''; $('ok').scrollIntoView({ block: 'center' }); });
   const ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3);
   const bounce = t => { t = Math.min(Math.max(t, 0), 1); const n = 7.5625, d = 2.75; if (t < 1 / d) return n * t * t; if (t < 2 / d) return n * (t -= 1.5 / d) * t + .75; if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + .9375; return n * (t -= 2.625 / d) * t + .984375; };
   const seg = (t, a, b) => (t - a) / (b - a);

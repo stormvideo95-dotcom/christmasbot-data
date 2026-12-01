@@ -207,4 +207,7 @@ button:focus-visible, .opt:focus-visible { outline: 3px solid var(--red); outlin
 .prow button.ok { background: #fff; }
 .paypanel.mobile .payqr { order: 3; } .paypanel.mobile .payqr canvas { width: 150px; height: 150px; }
 .opt .bk.wa { color: #1f9e4f; }
+.paidbtn { justify-self: center; font-size: 17px; }
+a.cta { text-decoration: none; }
+.paidbtn.done { background: #fff; pointer-events: none; }
 .cta[disabled] { opacity: .6; pointer-events: none; }
