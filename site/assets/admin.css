@@ -41,5 +41,9 @@ button { font: inherit; font-weight: 800; cursor: pointer; border: 2.5px solid v
 #p_name { flex: 1 1 200px; } #p_iban { flex: 2 1 260px; font-variant-numeric: tabular-nums; letter-spacing: .04em; text-transform: uppercase; }
 .ref { font-family: ui-monospace, Menlo, monospace; font-weight: 800; font-size: 14.5px; background: #fff7d6; border: 1.5px solid #e6d58a; border-radius: 8px; padding: 2px 6px; }
 .ok-msg { color: #1f7a45; font-weight: 800; }
+.topact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.topact button { padding: 7px 14px; font-size: 13.5px; } .topact .ghost { background: #fff; }
+.linkmsg { margin: 10px 4px 0; color: #ffe9a8; font-weight: 800; font-size: 14px; line-height: 1.45; }
+#p_key { flex: 1 1 180px; }
 .empty { color: #d7e8dd; font-weight: 700; text-align: center; padding: 30px; }
 a.mail { color: #1f5fa8; font-weight: 800; }

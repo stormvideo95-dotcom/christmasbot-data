@@ -11,9 +11,11 @@
   const STAT = ['nieuw', 'betaald', 'verzonden', 'geleverd', 'geannuleerd'];
   let key = '', orders = [], filter = 'alle';
   try { key = sessionStorage.getItem('cbk') || ''; } catch (e) {}
+  // quick-login link: /admin#k=<key>. The part after # never reaches the server; it is removed from the address bar right away.
+  if (location.hash.startsWith('#k=')) { try { key = decodeURIComponent(location.hash.slice(3)); } catch (e) {} history.replaceState(null, '', location.pathname); }
 
   async function load() {
-    try { orders = await rpc('cb_orders_list', { p_key: key }); $('login').hidden = true; $('app').hidden = false; try { sessionStorage.setItem('cbk', key); } catch (e) {} render(); loadCodes(); loadPay(); }
+    try { orders = await rpc('cb_orders_list', { p_key: key }); $('login').hidden = true; $('app').hidden = false; $('linkBtn').hidden = false; $('outBtn').hidden = false; try { sessionStorage.setItem('cbk', key); } catch (e) {} render(); loadCodes(); loadPay(); }
     catch (e) { $('lerr').textContent = 'Verkeerde sleutel of geen verbinding.'; $('login').hidden = false; $('app').hidden = true; }
   }
   function render() {
@@ -49,8 +51,14 @@
   async function loadPay() { try { const s = await rpc('cb_pay_settings_get', { p_key: key });
     $('payState').innerHTML = s.set ? `<span class="ok-msg">✓ Ingesteld:</span> ${esc(s.name)} · rekening eindigt op <b>${esc(s.iban_end)}</b>` : 'Nog niet ingesteld: klanten krijgen dan de melding dat de betaalgegevens per mail komen.'; } catch (e) {} }
   $('pf').addEventListener('submit', async e => { e.preventDefault();
-    try { await rpc('cb_pay_settings_save', { p_key: key, p_name: $('p_name').value, p_iban: $('p_iban').value }); $('pf').reset(); loadPay(); }
-    catch (err) { $('payState').innerHTML = '<span style="color:#b3261e;font-weight:800">' + esc(err.message || 'Opslaan mislukt') + '</span>'; } });
+    try { await rpc('cb_pay_settings_save', { p_key: $('p_key').value, p_name: $('p_name').value, p_iban: $('p_iban').value }); $('pf').reset(); loadPay(); }
+    catch (err) { $('payState').innerHTML = '<span style="color:#b3261e;font-weight:800">' + esc(/wrong key/.test(err.message) ? 'Verkeerde sleutel, niets gewijzigd' : (err.message || 'Opslaan mislukt')) + '</span>'; } });
+  $('linkBtn').addEventListener('click', async () => {
+    const link = location.origin + '/admin#k=' + encodeURIComponent(key), m = $('linkMsg');
+    try { await navigator.clipboard.writeText(link); m.textContent = '✓ Gekopieerd. Bewaar deze link als bladwijzer op je eigen gsm of computer. Deel hem met niemand: wie de link heeft, ziet je bestellingen.'; }
+    catch (e) { m.textContent = 'Kopiëren lukte niet. Je link is: ' + link; }
+    m.hidden = false; });
+  $('outBtn').addEventListener('click', () => { try { sessionStorage.removeItem('cbk'); } catch (e) {} key = ''; location.replace(location.pathname); });
   /* discount codes */
   let codes = [];
   const kindTxt = c => c.kind === 'percent' ? c.value + '% korting' : c.kind === 'amount' ? eur(c.value) + ' korting' : 'gratis verzending';
