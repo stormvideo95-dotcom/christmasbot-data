@@ -1,0 +1,48 @@
+(() => {
+  const SB = 'https://zsvdzwcinwcbfiblzbot.supabase.co/rest/v1/rpc/', SBK = 'sb_publishable_an_V54P_c_nZx1bMhwLumA_3qD3laQ7';
+  const rpc = (fn, body) => fetch(SB + fn, { method: 'POST', headers: { apikey: SBK, Authorization: 'Bearer ' + SBK, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(async r => { const j = await r.json().catch(() => null); if (!r.ok) throw new Error((j && j.message) || 'Fout'); return j; });
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const eur = c => '€' + (c / 100).toFixed(2).replace('.', ',');
+  const HEX = { groen: '#9be86a', rood: '#ff6b6b', blauw: '#5fb4ff', geel: '#ffd84d' };
+  const CARD = ['', 'Sneeuw', 'Kerstboom', 'Cadeautje', 'Sterren'], PAPER = ['', 'Rood met katjes', 'Kraft met teckels', 'Kraft met hulst'];
+  const DEL = { personal: 'Persoonlijke levering (gratis)', bpost_pickup: 'bpost afhaalpunt', bpost_home: 'bpost thuis' };
+  const STAT = ['nieuw', 'betaald', 'verzonden', 'geleverd', 'geannuleerd'];
+  let key = '', orders = [], filter = 'alle';
+  try { key = sessionStorage.getItem('cbk') || ''; } catch (e) {}
+
+  async function load() {
+    try { orders = await rpc('cb_orders_list', { p_key: key }); $('login').hidden = true; $('app').hidden = false; try { sessionStorage.setItem('cbk', key); } catch (e) {} render(); }
+    catch (e) { $('lerr').textContent = 'Verkeerde sleutel of geen verbinding.'; $('login').hidden = false; $('app').hidden = true; }
+  }
+  function render() {
+    const live = orders.filter(o => o.status !== 'geannuleerd');
+    const n = s => live.filter(o => o.status === s).length;
+    $('stats').innerHTML = [[live.length, 'bestellingen'], [n('nieuw'), 'nog te betalen'], [n('betaald'), 'betaald, nog te bouwen'], [live.filter(o => !o.preorder).length + '/8', 'voorraad verkocht'], [eur(live.filter(o => ['betaald', 'verzonden', 'geleverd'].includes(o.status)).reduce((a, o) => a + o.total_cents, 0)), 'ontvangen']]
+      .map(([b, s]) => `<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+    const rows = orders.filter(o => filter === 'alle' || o.status === filter);
+    $('list').innerHTML = rows.length ? rows.map(o => `
+      <article class="o">
+        <header><span class="code">${esc(o.order_code)}</span><span class="pill s-${esc(o.status)}">${esc(o.status)}</span>${o.preorder ? '<span class="pill pre">pre-order</span>' : ''}
+          <span class="when">${esc(new Date(o.created_at).toLocaleString('nl-BE', { dateStyle: 'medium', timeStyle: 'short' }))}</span></header>
+        <div class="grid">
+          <div><small>Klant</small>${esc(o.customer_name)}<br><a class="mail" href="mailto:${esc(o.email)}?subject=${encodeURIComponent('Je Christmas BOT ' + o.order_code)}">${esc(o.email)}</a></div>
+          <div><small>Adres</small>${esc(o.street)}<br>${esc(o.postcode)} ${esc(o.city)}</div>
+          <div><small>Levering</small>${esc(DEL[o.delivery] || o.delivery || '–')}${o.pickup_point ? '<br>' + esc(o.pickup_point) : ''}</div>
+          <div><small>BOT</small><span class="dot" style="background:${HEX[o.color] || '#ccc'}"></span>BOT Lite · ${esc(o.color)}<br>Gravering: ${o.engraving ? '<b>' + esc(o.engraving) + '</b>' : 'geen'}</div>
+          <div><small>Kaartje</small>${o.card ? esc(CARD[o.card_design] || '') + '<br>Aan: ' + esc(o.card_to || '–') + ' · Van: ' + esc(o.card_from || '–') + '<br><i>' + esc(o.card_text || '') + '</i>' : 'nee'}</div>
+          <div><small>Inpakken</small>${o.wrap ? esc(PAPER[o.wrap_paper] || '') : 'nee'}</div>
+          <div><small>Totaal</small><span class="total">${eur(o.total_cents)}</span>${o.shipping_cents ? '<br>waarvan verzending ' + eur(o.shipping_cents) : ''}</div>
+        </div>
+        <div class="act"><label>Status <select data-id="${o.id}">${STAT.map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
+      </article>`).join('') : '<p class="empty">Nog geen bestellingen hier.</p>';
+  }
+  $('lf').addEventListener('submit', e => { e.preventDefault(); key = $('key').value.trim(); $('lerr').textContent = ''; load(); });
+  $('refresh').addEventListener('click', load);
+  document.querySelector('.bar').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
+  $('list').addEventListener('change', async e => { const s = e.target.closest('select[data-id]'); if (!s) return;
+    try { await rpc('cb_order_set_status', { p_key: key, p_id: +s.dataset.id, p_status: s.value }); const o = orders.find(x => x.id == s.dataset.id); if (o) o.status = s.value; render(); }
+    catch (err) { alert('Opslaan mislukt'); } });
+  if (key) load();
+})();
