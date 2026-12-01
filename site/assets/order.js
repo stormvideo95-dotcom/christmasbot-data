@@ -264,7 +264,6 @@
   $('pc').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
   const PAYTXT = { bancontact: 'Bancontact' };
   const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-  $('payHint').textContent = 'Je krijgt een betaallink in je mail. Betaal met je bank-app, met QR-code of kaart.';
   press($('pays'), 'method', 'bancontact');
   $('pays').addEventListener('click', e => { const b = e.target.closest('[data-method]'); if (!b) return; pay = 'bancontact'; press($('pays'), 'method', 'bancontact'); renderStock(); });
   function renderStock() {
@@ -277,8 +276,8 @@
     $('preText').textContent = late ? 'Bestel je nu, dan komt hij kort na Kerstmis bij jou thuis.' : 'Bestel vóór 5 december, dan ligt hij met Kerstmis bij jou thuis.';
     $('ctaText').textContent = pre ? 'Pre-order plaatsen' : 'Bestelling plaatsen';
     $('payNote').textContent = pre
-      ? 'Na je pre-order krijg je binnen 24 uur een Bancontact-betaallink in je mail. Storm bouwt je BOT zodra je betaald hebt.'
-      : 'Na je bestelling krijg je binnen 24 uur een Bancontact-betaallink in je mail. Je BOT komt zodra je betaald hebt.';
+      ? 'Na je pre-order zie je meteen hoe je betaalt. Storm bouwt je BOT zodra je betaling binnen is.'
+      : 'Na je bestelling zie je meteen hoe je betaalt. Je BOT komt zodra je betaling binnen is.';
   }
 
   let DISC = null;
@@ -371,8 +370,9 @@
       const wasPre = !!res.preorder;
       $('code').textContent = res.code;
       $('okTitle').textContent = wasPre ? 'Bedankt voor je pre-order!' : 'Bedankt voor je bestelling!';
-      $('okText').textContent = `${wasPre ? 'Pre-order' : 'Bestelling'} van ${eur(res.total_cents)}. Binnen 24 uur krijg je een mail met een Bancontact-betaallink. Levering naar ${whereTxt()}, ${etaTxt()}. Bewaar je bestelnummer.`;
+      $('okText').textContent = `${wasPre ? 'Pre-order' : 'Bestelling'} van ${eur(res.total_cents)}. Levering naar ${whereTxt()}, ${etaTxt()}. Bewaar je bestelnummer.`;
       steps.forEach(s => s.hidden = true); $('ok').hidden = false; hop = 1;
+      showPay(res);
       loadStock(); placed();
     }).catch(err => {
       const msg = err && err.message ? err.message : 'Er ging iets mis';
@@ -380,6 +380,32 @@
       $('err').textContent = msg + '. Probeer het nog eens.';
     }).finally(() => { btn.disabled = false; $('ctaText').textContent = label; });
   });
+  /* ---------- bank transfer: EPC QR + copy buttons ---------- */
+  let PAYOK = false;
+  const fmtIban = v => v.replace(/(.{4})/g, '$1 ').trim();
+  function showPay(res) {
+    const iban = String(res.pay_iban || ''), name = String(res.pay_name || ''), ref = String(res.pay_ref || ''), cents = Number(res.total_cents);
+    PAYOK = /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban) && name.length > 1 && /^\+\+\+\d{3}\/\d{4}\/\d{5}\+\+\+$/.test(ref) && cents > 0;
+    $('payPanel').hidden = !PAYOK; $('payLater').hidden = PAYOK; if (!PAYOK) return;
+    const amount = (cents / 100).toFixed(2);
+    $('payPanel').classList.toggle('mobile', MOBILE);
+    const rows = [['Naam', name, name], ['Rekeningnummer', fmtIban(iban), iban], ['Bedrag', eur(cents), amount.replace('.', ',')], ['Mededeling', ref, ref]];
+    const box = $('payRows'); box.textContent = '';
+    rows.forEach(([label, show, copy]) => {
+      const r = document.createElement('div'); r.className = 'prow';
+      const t = document.createElement('div'); const s = document.createElement('small'); s.textContent = label; const b = document.createElement('b'); b.textContent = show; t.append(s, b);
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'Kopieer'; btn.setAttribute('aria-label', label + ' kopiëren');
+      btn.addEventListener('click', async () => { try { await navigator.clipboard.writeText(copy); btn.textContent = 'Gekopieerd ✓'; btn.classList.add('ok'); setTimeout(() => { btn.textContent = 'Kopieer'; btn.classList.remove('ok'); }, 2000); } catch (e) { btn.textContent = 'Lukt niet'; } });
+      r.append(t, btn); box.append(r);
+    });
+    // EPC "SEPA credit transfer" QR (version 002): read by Belgian banking apps
+    const epc = ['BCD', '002', '1', 'SCT', '', name.slice(0, 70), iban, 'EUR' + amount, '', '', ref].join('\n');
+    try { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'M'); q.addData(epc, 'Byte'); q.make();
+      const c = $('payQr'), g = c.getContext('2d'), n = q.getModuleCount(), m = 4, sz = c.width, px = sz / (n + m * 2);
+      g.fillStyle = '#fff'; g.fillRect(0, 0, sz, sz); g.fillStyle = '#000';
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(Math.floor((x + m) * px), Math.floor((y + m) * px), Math.ceil(px), Math.ceil(px));
+    } catch (e) { $('payQrWrap').hidden = true; }
+  }
   /* ---------- discount code ---------- */
   function promoMsg(t, cls) { const m = $('promoMsg'); m.textContent = t; m.className = 'promomsg' + (cls ? ' ' + cls : ''); }
   function applyPromo() {
@@ -399,10 +425,10 @@
   function placed() {
     $('celTitle').textContent = 'Bestelling geplaatst!';
     $('celebrate').hidden = false; $('celClose').hidden = true; $('celText').textContent = 'Je BOT gaat in zijn doosje…'; document.body.style.overflow = 'hidden';
-    setTimeout(() => { $('celText').textContent = `Check je mail: binnen 24 uur krijg je een Bancontact-betaallink. Verwachte levering: ${etaTxt()}.`; $('celClose').hidden = false; $('celClose').focus(); }, RM ? 0 : 3700);
+    setTimeout(() => { $('celText').textContent = `Nu nog betalen met je bank-app. Verwachte levering: ${etaTxt()}.`; $('celClose').firstChild.textContent = PAYOK ? 'Naar betalen ' : 'Verder '; $('celClose').hidden = false; $('celClose').focus(); }, RM ? 0 : 3700);
     animStart = performance.now(); animOn = true; requestAnimationFrame(boxFrame);
   }
-  $('celClose').addEventListener('click', () => { $('celebrate').hidden = true; animOn = false; document.body.style.overflow = ''; $('ok').scrollIntoView({ block: 'center' }); });
+  $('celClose').addEventListener('click', () => { $('celebrate').hidden = true; animOn = false; document.body.style.overflow = ''; $(PAYOK ? 'payPanel' : 'ok').scrollIntoView({ block: 'center' }); });
   const ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3);
   const bounce = t => { t = Math.min(Math.max(t, 0), 1); const n = 7.5625, d = 2.75; if (t < 1 / d) return n * t * t; if (t < 2 / d) return n * (t -= 1.5 / d) * t + .75; if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + .9375; return n * (t -= 2.625 / d) * t + .984375; };
   const seg = (t, a, b) => (t - a) / (b - a);

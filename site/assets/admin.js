@@ -13,7 +13,7 @@
   try { key = sessionStorage.getItem('cbk') || ''; } catch (e) {}
 
   async function load() {
-    try { orders = await rpc('cb_orders_list', { p_key: key }); $('login').hidden = true; $('app').hidden = false; try { sessionStorage.setItem('cbk', key); } catch (e) {} render(); loadCodes(); }
+    try { orders = await rpc('cb_orders_list', { p_key: key }); $('login').hidden = true; $('app').hidden = false; try { sessionStorage.setItem('cbk', key); } catch (e) {} render(); loadCodes(); loadPay(); }
     catch (e) { $('lerr').textContent = 'Verkeerde sleutel of geen verbinding.'; $('login').hidden = false; $('app').hidden = true; }
   }
   function render() {
@@ -33,6 +33,7 @@
           <div><small>BOT</small><span class="dot" style="background:${HEX[o.color] || '#ccc'}"></span>BOT Lite · ${esc(o.color)}<br>Gravering: ${o.engraving ? '<b>' + esc(o.engraving) + '</b>' : 'geen'}</div>
           <div><small>Kaartje</small>${o.card ? esc(CARD[o.card_design] || '') + '<br>Aan: ' + esc(o.card_to || '–') + ' · Van: ' + esc(o.card_from || '–') + '<br><i>' + esc(o.card_text || '') + '</i>' : 'nee'}</div>
           <div><small>Inpakken</small>${o.wrap ? esc(PAPER[o.wrap_paper] || '') : 'nee'}</div>
+          <div><small>Mededeling</small>${o.pay_ref ? '<span class="ref">' + esc(o.pay_ref) + '</span>' : '–'}<br><small style="margin-top:6px">Betaling</small>${esc(o.payment || '')}</div>
           <div><small>Totaal</small><span class="total">${eur(o.total_cents)}</span>${o.shipping_cents ? '<br>waarvan verzending ' + eur(o.shipping_cents) : ''}${o.discount_cents ? '<br>korting ' + esc(o.discount_code) + ': −' + eur(o.discount_cents) : ''}</div>
         </div>
         <div class="act"><label>Status <select data-id="${o.id}">${STAT.map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
@@ -44,6 +45,12 @@
   $('list').addEventListener('change', async e => { const s = e.target.closest('select[data-id]'); if (!s) return;
     try { await rpc('cb_order_set_status', { p_key: key, p_id: +s.dataset.id, p_status: s.value }); const o = orders.find(x => x.id == s.dataset.id); if (o) o.status = s.value; render(); }
     catch (err) { alert('Opslaan mislukt'); } });
+  /* payout details: only the last 4 digits ever come back to this page */
+  async function loadPay() { try { const s = await rpc('cb_pay_settings_get', { p_key: key });
+    $('payState').innerHTML = s.set ? `<span class="ok-msg">✓ Ingesteld:</span> ${esc(s.name)} · rekening eindigt op <b>${esc(s.iban_end)}</b>` : 'Nog niet ingesteld: klanten krijgen dan de melding dat de betaalgegevens per mail komen.'; } catch (e) {} }
+  $('pf').addEventListener('submit', async e => { e.preventDefault();
+    try { await rpc('cb_pay_settings_save', { p_key: key, p_name: $('p_name').value, p_iban: $('p_iban').value }); $('pf').reset(); loadPay(); }
+    catch (err) { $('payState').innerHTML = '<span style="color:#b3261e;font-weight:800">' + esc(err.message || 'Opslaan mislukt') + '</span>'; } });
   /* discount codes */
   let codes = [];
   const kindTxt = c => c.kind === 'percent' ? c.value + '% korting' : c.kind === 'amount' ? eur(c.value) + ' korting' : 'gratis verzending';

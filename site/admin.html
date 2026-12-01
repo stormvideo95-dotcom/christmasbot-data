@@ -27,6 +27,16 @@
       <button id="refresh" style="margin-left:auto">Vernieuwen ↻</button></div>
     <div class="list" id="list"></div>
     <section class="codes">
+      <h2>Betaalgegevens</h2>
+      <p class="hintc" id="payState">Nog niet ingesteld: klanten krijgen dan de melding dat de betaalgegevens per mail komen.</p>
+      <form id="pf" class="cform" autocomplete="off">
+        <input type="text" id="p_name" placeholder="Naam op de rekening" maxlength="70" required aria-label="Naam op de rekening">
+        <input type="text" id="p_iban" placeholder="IBAN (BE.. .... .... ....)" maxlength="42" required aria-label="IBAN" autocomplete="off" spellcheck="false">
+        <button type="submit">Opslaan</button>
+      </form>
+      <p class="hintc">Je rekeningnummer wordt alleen aan klanten getoond nadat ze besteld hebben, samen met hun eigen mededeling. Hier zie je enkel de laatste 4 cijfers.</p>
+    </section>
+    <section class="codes">
       <h2>Kortingscodes</h2>
       <form id="cf" class="cform">
         <input type="text" id="c_code" placeholder="CODE (bv. KERST10)" maxlength="20" required aria-label="Code">

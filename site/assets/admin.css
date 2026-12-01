@@ -38,5 +38,8 @@ button { font: inherit; font-weight: 800; cursor: pointer; border: 2.5px solid v
 .crow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 2px dashed #cfd9d3; }
 .crow b { font-family: var(--display); font-size: 16px; } .crow span { color: var(--muted); font-weight: 700; } .crow button { margin-left: auto; padding: 6px 12px; font-size: 13px; }
 .crow.off b { text-decoration: line-through; opacity: .6; }
+#p_name { flex: 1 1 200px; } #p_iban { flex: 2 1 260px; font-variant-numeric: tabular-nums; letter-spacing: .04em; text-transform: uppercase; }
+.ref { font-family: ui-monospace, Menlo, monospace; font-weight: 800; font-size: 14.5px; background: #fff7d6; border: 1.5px solid #e6d58a; border-radius: 8px; padding: 2px 6px; }
+.ok-msg { color: #1f7a45; font-weight: 800; }
 .empty { color: #d7e8dd; font-weight: 700; text-align: center; padding: 30px; }
 a.mail { color: #1f5fa8; font-weight: 800; }

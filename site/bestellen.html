@@ -153,8 +153,8 @@
       <h3 class="payh">Hoe wil je betalen?</h3>
       <div class="opts two" role="group" aria-label="Betaalmethode" id="pays">
         <button type="button" class="opt" data-method="bancontact" aria-pressed="false"><span class="tick" aria-hidden="true">✓</span>
-          <span class="bc" aria-hidden="true"><i></i><i></i></span>
-          <h3>Bancontact</h3><span class="pd" id="payHint">Je betaalt direct na het bestellen.</span></button>
+          <span class="bk" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18"/></svg></span>
+          <h3>Overschrijving met je bank-app</h3><span class="pd" id="payHint">Na je bestelling scan je een QR-code met je bank-app. Op je gsm kopieer je de gegevens met één tik.</span></button>
       </div>
       <div class="promo">
         <label class="f" for="promo">Kortingscode</label>
@@ -172,6 +172,13 @@
       <h2 id="okTitle">Bedankt voor je bestelling!</h2>
       <div class="code" id="code">BOT-1001</div>
       <p class="sub" id="okText"></p>
+      <div class="paypanel" id="payPanel" hidden>
+        <h3>Betaal met je bank-app</h3>
+        <div class="payqr" id="payQrWrap"><canvas id="payQr" width="232" height="232" aria-label="Betaal-QR: scan met je bank-app"></canvas><span>Scan met je bank-app (KBC, Belfius, ING, BNP, Argenta, …)</span></div>
+        <div class="payrows" id="payRows"></div>
+        <p class="note">Gebruik zeker de mededeling, dan weet Storm dat de betaling bij jouw bestelling hoort. Betaal binnen 3 dagen.</p>
+      </div>
+      <p class="sub" id="payLater" hidden>Je krijgt de betaalgegevens binnen 24 uur per mail.</p>
       <a class="cta" id="again" href="/bestellen">Nog een BOT bestellen <i aria-hidden="true">↺</i></a>
     </section>
   </form>
@@ -183,6 +190,7 @@
   </div>
 </div>
 
+<script src="__CDN__/site/assets/qrcode.js" defer></script>
 <script src="__CDN__/site/assets/order.js" defer></script>
 </body>
 </html>

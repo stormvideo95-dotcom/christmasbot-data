@@ -193,4 +193,17 @@ button:focus-visible, .opt:focus-visible { outline: 3px solid var(--red); outlin
 .pbtn:hover { background: #eef3ea; } .pbtn[disabled] { opacity: .6; }
 .promomsg { margin: 0; font-size: 13.5px; font-weight: 800; min-height: 1.2em; } .promomsg.ok { color: #1f7a45; } .promomsg.no { color: #b3261e; }
 .summary .disc b { color: #1f7a45; }
+.opt .bk { color: var(--ink); display: inline-grid; place-items: center; width: 34px; height: 26px; border-radius: 6px; border: 1.5px solid #cfd9d3; background: #fff; }
+.paypanel { width: 100%; max-width: 560px; display: grid; gap: 14px; text-align: left; background: var(--paper); border: 2.5px solid var(--line); border-radius: 20px; padding: 18px; box-shadow: 0 5px 0 var(--line); }
+.paypanel h3 { margin: 0; font-family: var(--round); font-size: 22px; }
+.payqr { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.payqr canvas { width: 200px; height: 200px; image-rendering: pixelated; border: 2px solid #e3e9e5; border-radius: 12px; background: #fff; }
+.payqr span { font-size: 13px; font-weight: 700; color: var(--muted); }
+.payrows { display: grid; gap: 8px; }
+.prow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; background: var(--stage); border: 2px solid #dfe6e1; border-radius: 14px; padding: 9px 10px 9px 14px; }
+.prow small { display: block; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.prow b { display: block; font-size: 16.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.prow button { font: inherit; font-weight: 800; font-size: 13.5px; color: var(--ink); background: var(--lime); border: 2px solid var(--line); border-radius: 999px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+.prow button.ok { background: #fff; }
+.paypanel.mobile .payqr { order: 3; } .paypanel.mobile .payqr canvas { width: 150px; height: 150px; }
 .cta[disabled] { opacity: .6; pointer-events: none; }
