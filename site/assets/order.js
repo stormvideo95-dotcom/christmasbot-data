@@ -221,6 +221,7 @@
     $('personalBox').hidden = !z; if (z) $('persEta').textContent = `Normaal geleverd ${z.eta}.`;
     $('shipBox').hidden = z !== false;
     if (z === false) makePudos();
+    $('payWait').hidden = z !== null; $('pays').hidden = !z; $('linkBox').hidden = z !== false;
     update();
   }
   /* real bpost pick-up points (OpenStreetMap via github.com/stormvideo95-dotcom/christmasbot-data) + Belgian postcode centres */
@@ -276,8 +277,8 @@
     $('preText').textContent = late ? 'Bestel je nu, dan komt hij kort na Kerstmis bij jou thuis.' : 'Bestel vóór 5 december, dan ligt hij met Kerstmis bij jou thuis.';
     $('ctaText').textContent = pre ? 'Pre-order plaatsen' : 'Bestelling plaatsen';
     $('payNote').textContent = pre
-      ? 'Na je pre-order zie je meteen hoe je betaalt. Storm bouwt je BOT zodra je betaling binnen is.'
-      : 'Na je bestelling zie je meteen hoe je betaalt. Je BOT komt zodra je betaling binnen is.';
+      ? 'Storm bouwt je BOT zodra je betaling binnen is.'
+      : 'Je BOT komt zodra je betaling binnen is.';
   }
 
   let DISC = null;
@@ -357,6 +358,8 @@
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($('em').value.trim())) { $('err').textContent = 'Dat e-mailadres klopt niet. Kijk het even na.'; $('em').focus(); return; }
     if (zone() === null) { $('err').textContent = 'Vul je adres volledig in.'; $('pc').focus(); return; }
     if (zone() === false && !ship) { $('err').textContent = 'Kies hoe bpost hem mag leveren: afhaalpunt of thuis.'; $('ships').querySelector('button').focus(); return; }
+    if (zone() === false && !chan) { $('err').textContent = 'Kies hoe je de betaallink wilt krijgen: WhatsApp of mail.'; $('chans').querySelector('button').focus(); return; }
+    if (zone() === false && chan === 'whatsapp' && !/^(\+32|0032|0)4\d{8}$/.test($('ph').value.replace(/[\s./-]/g, ''))) { $('err').textContent = 'Vul een geldig Belgisch gsm-nummer in (04..).'; $('ph').focus(); return; }
     if (zone() === false && ship === 'pickup' && pudo < 0) { $('err').textContent = 'Kies nog een afhaalpunt op de kaart.'; $('pudoList').querySelector('button').focus(); return; }
     if (!pay) { $('err').textContent = 'Kies nog hoe je wilt betalen.'; $('pays').querySelector('button').focus(); return; }
     $('err').textContent = '';
@@ -364,7 +367,7 @@
     const z = zone();
     const order = { model: 'lite', color: S.color, engraving: engName(), card: S.card, card_design: S.cardDesign, card_text: S.cardText, card_to: S.cardTo, card_from: S.cardFrom,
       wrap: S.wrap, wrap_paper: S.paper, customer_name: $('nm').value, email: $('em').value, street: $('st').value, postcode: $('pc').value, city: $('ct').value,
-      discount_code: DISC ? DISC.code : '',
+      discount_code: DISC ? DISC.code : '', pay_channel: z ? '' : chan, phone: !z && chan === 'whatsapp' ? $('ph').value : '',
       delivery: z ? 'personal' : ship === 'pickup' ? 'bpost_pickup' : 'bpost_home', pickup_point: ship === 'pickup' && PUDOS[pudo] ? `${PUDOS[pudo].name}, ${PUDOS[pudo].addr}` : '' };
     rpc('cb_place_order', { o: order }).then(res => {
       const wasPre = !!res.preorder;
@@ -380,13 +383,19 @@
       $('err').textContent = msg + '. Probeer het nog eens.';
     }).finally(() => { btn.disabled = false; $('ctaText').textContent = label; });
   });
+  /* ---------- payment link channel (customers outside the personal-delivery addresses) ---------- */
+  let chan = '';
+  $('chans').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (!b) return; chan = b.dataset.ch; press($('chans'), 'ch', chan); $('phBox').hidden = chan !== 'whatsapp'; $('err').textContent = ''; if (chan === 'whatsapp') $('ph').focus(); });
+  $('em').addEventListener('input', () => { const v = $('em').value.trim(); $('mailHint').textContent = v ? 'Naar ' + v + '.' : 'Naar je e-mailadres.'; });
   /* ---------- bank transfer: EPC QR + copy buttons ---------- */
   let PAYOK = false;
   const fmtIban = v => v.replace(/(.{4})/g, '$1 ').trim();
   function showPay(res) {
     const iban = String(res.pay_iban || ''), name = String(res.pay_name || ''), ref = String(res.pay_ref || ''), cents = Number(res.total_cents);
     PAYOK = /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban) && name.length > 1 && /^\+\+\+\d{3}\/\d{4}\/\d{5}\+\+\+$/.test(ref) && cents > 0;
-    $('payPanel').hidden = !PAYOK; $('payLater').hidden = PAYOK; if (!PAYOK) return;
+    $('payPanel').hidden = !PAYOK; $('payLater').hidden = PAYOK;
+    if (res.pay_channel) $('payLater').textContent = res.pay_channel === 'whatsapp' ? 'Storm stuurt je binnen 24 uur een betaallink via WhatsApp.' : 'Storm stuurt je binnen 24 uur een betaallink via mail.';
+    if (!PAYOK) return;
     const amount = (cents / 100).toFixed(2);
     $('payPanel').classList.toggle('mobile', MOBILE);
     const rows = [['Naam', name, name], ['Rekeningnummer', fmtIban(iban), iban], ['Bedrag', eur(cents), amount.replace('.', ',')], ['Mededeling', ref, ref]];
@@ -425,7 +434,7 @@
   function placed() {
     $('celTitle').textContent = 'Bestelling geplaatst!';
     $('celebrate').hidden = false; $('celClose').hidden = true; $('celText').textContent = 'Je BOT gaat in zijn doosje…'; document.body.style.overflow = 'hidden';
-    setTimeout(() => { $('celText').textContent = `Nu nog betalen met je bank-app. Verwachte levering: ${etaTxt()}.`; $('celClose').firstChild.textContent = PAYOK ? 'Naar betalen ' : 'Verder '; $('celClose').hidden = false; $('celClose').focus(); }, RM ? 0 : 3700);
+    setTimeout(() => { $('celText').textContent = (PAYOK ? 'Nu nog betalen met je bank-app.' : `Je krijgt binnen 24 uur een betaallink via ${chan === 'whatsapp' ? 'WhatsApp' : 'mail'}.`) + ` Verwachte levering: ${etaTxt()}.`; $('celClose').firstChild.textContent = PAYOK ? 'Naar betalen ' : 'Verder '; $('celClose').hidden = false; $('celClose').focus(); }, RM ? 0 : 3700);
     animStart = performance.now(); animOn = true; requestAnimationFrame(boxFrame);
   }
   $('celClose').addEventListener('click', () => { $('celebrate').hidden = true; animOn = false; document.body.style.overflow = ''; $(PAYOK ? 'payPanel' : 'ok').scrollIntoView({ block: 'center' }); });

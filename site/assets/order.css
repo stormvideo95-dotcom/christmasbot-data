@@ -131,7 +131,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 
 /* fields */
 label.f { display: grid; gap: 6px; font-weight: 800; font-size: 14px; min-width: 0; }
-input[type=text], input[type=email], textarea { font: inherit; font-weight: 600; width: 100%; padding: 12px 14px; border: 2.5px solid #cfd9d3; border-radius: 14px; background: var(--paper); color: var(--ink); }
+input[type=text], input[type=email], input[type=tel], textarea { font: inherit; font-weight: 600; width: 100%; padding: 12px 14px; border: 2.5px solid #cfd9d3; border-radius: 14px; background: var(--paper); color: var(--ink); }
 input:focus, textarea:focus { outline: none; border-color: var(--line); }
 textarea { resize: vertical; min-height: 84px; line-height: 1.45; }
 .count { font-size: 12.5px; color: var(--muted); font-weight: 700; align-self: flex-end; justify-self: end; font-variant-numeric: tabular-nums; }
@@ -206,4 +206,5 @@ button:focus-visible, .opt:focus-visible { outline: 3px solid var(--red); outlin
 .prow button { font: inherit; font-weight: 800; font-size: 13.5px; color: var(--ink); background: var(--lime); border: 2px solid var(--line); border-radius: 999px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
 .prow button.ok { background: #fff; }
 .paypanel.mobile .payqr { order: 3; } .paypanel.mobile .payqr canvas { width: 150px; height: 150px; }
+.opt .bk.wa { color: #1f9e4f; }
 .cta[disabled] { opacity: .6; pointer-events: none; }
