@@ -26,6 +26,18 @@
       <button data-f="alle" aria-pressed="true">Alle</button><button data-f="nieuw" aria-pressed="false">Nog te betalen</button><button data-f="betaald" aria-pressed="false">Betaald</button><button data-f="verzonden" aria-pressed="false">Verzonden</button>
       <button id="refresh" style="margin-left:auto">Vernieuwen ↻</button></div>
     <div class="list" id="list"></div>
+    <section class="codes">
+      <h2>Kortingscodes</h2>
+      <form id="cf" class="cform">
+        <input type="text" id="c_code" placeholder="CODE (bv. KERST10)" maxlength="20" required aria-label="Code">
+        <select id="c_kind" aria-label="Soort"><option value="percent">% korting</option><option value="amount">€ korting</option><option value="freeship">gratis verzending</option></select>
+        <input type="number" id="c_val" min="0" step="1" placeholder="10" aria-label="Waarde">
+        <input type="number" id="c_max" min="1" step="1" placeholder="max. keer (leeg = onbeperkt)" aria-label="Maximaal aantal keer">
+        <button type="submit">Opslaan</button>
+      </form>
+      <p class="hintc">Bij "€ korting" vul je euro's in (bv. 2 = €2,00). Een code met dezelfde naam opnieuw opslaan past hem aan.</p>
+      <div id="codes"></div>
+    </section>
   </div>
 </div>
 <script src="__CDN__/site/assets/admin.js" defer></script>

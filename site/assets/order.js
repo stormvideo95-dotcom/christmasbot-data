@@ -281,7 +281,11 @@
       : 'Na je bestelling krijg je binnen 24 uur een Bancontact-betaallink in je mail. Je BOT komt zodra je betaald hebt.';
   }
 
-  function totalCents() { return 1999 + (S.card ? 25 : 0) + (S.wrap ? 25 : 0) + shipCents(); }
+  let DISC = null;
+  function discCents() { if (!DISC) return 0; const items = 1999 + (S.card ? 25 : 0) + (S.wrap ? 25 : 0);
+    if (DISC.kind === 'percent') return Math.round(items * Math.min(DISC.value, 100) / 100); if (DISC.kind === 'amount') return Math.min(DISC.value, items); return shipCents(); }
+  function discLabel() { return DISC.kind === 'percent' ? `${DISC.value}% korting` : DISC.kind === 'amount' ? `${eur(DISC.value)} korting` : 'gratis verzending met bpost'; }
+  function totalCents() { return 1999 + (S.card ? 25 : 0) + (S.wrap ? 25 : 0) + shipCents() - discCents(); }
   function update() {
     const col = COLORS.find(c => c.id === S.color);
     $('engCount').textContent = `${S.engrave.length} / 14`;
@@ -291,8 +295,9 @@
     $('chips').innerHTML = chips.map(t => `<span class="chip">${t.replace(/[&<>]/g, '')}</span>`).join('');
     $('summary').innerHTML = [['BOT Lite · ' + col.name, 1999], engName() ? ['Gravering: ' + engName().replace(/[&<>]/g, ''), 0] : (S.engOn ? null : ['Geen gravering', null]),
       S.card ? ['Kaartje: ' + CARDS[S.cardDesign - 1].name, 25] : null, S.wrap ? ['Inpakken: ' + PAPERS[S.paper - 1].name, 25] : null,
-      shipCents() ? ['bpost ' + (ship === 'pickup' ? 'afhaalpunt' : 'thuis'), shipCents()] : zone() ? ['Persoonlijke levering', 0] : null]
-      .filter(Boolean).map(([l, c]) => `<div><span>${l}</span><b>${c ? eur(c) : c === 0 ? 'gratis' : '–'}</b></div>`).join('') + `<div class="sum"><span>Totaal</span><b>${eur(totalCents())}</b></div>`;
+      shipCents() ? ['bpost ' + (ship === 'pickup' ? 'afhaalpunt' : 'thuis'), shipCents()] : zone() ? ['Persoonlijke levering', 0] : null,
+      discCents() ? ['Korting (' + DISC.code.replace(/[&<>]/g, '') + ')', -discCents()] : null]
+      .filter(Boolean).map(([l, c]) => `<div${c < 0 ? ' class="disc"' : ''}><span>${l}</span><b>${c < 0 ? '−' + eur(-c) : c ? eur(c) : c === 0 ? 'gratis' : '–'}</b></div>`).join('') + `<div class="sum"><span>Totaal</span><b>${eur(totalCents())}</b></div>`;
   }
 
   /* ---------- scroll: active step drives the preview ---------- */
@@ -360,6 +365,7 @@
     const z = zone();
     const order = { model: 'lite', color: S.color, engraving: engName(), card: S.card, card_design: S.cardDesign, card_text: S.cardText, card_to: S.cardTo, card_from: S.cardFrom,
       wrap: S.wrap, wrap_paper: S.paper, customer_name: $('nm').value, email: $('em').value, street: $('st').value, postcode: $('pc').value, city: $('ct').value,
+      discount_code: DISC ? DISC.code : '',
       delivery: z ? 'personal' : ship === 'pickup' ? 'bpost_pickup' : 'bpost_home', pickup_point: ship === 'pickup' && PUDOS[pudo] ? `${PUDOS[pudo].name}, ${PUDOS[pudo].addr}` : '' };
     rpc('cb_place_order', { o: order }).then(res => {
       const wasPre = !!res.preorder;
@@ -369,9 +375,25 @@
       steps.forEach(s => s.hidden = true); $('ok').hidden = false; hop = 1;
       loadStock(); placed();
     }).catch(err => {
-      $('err').textContent = (err && err.message ? err.message : 'Er ging iets mis') + '. Probeer het nog eens.';
+      const msg = err && err.message ? err.message : 'Er ging iets mis';
+      if (/kortingscode/i.test(msg)) { DISC = null; $('promo').disabled = false; $('promoBtn').textContent = 'Toepassen'; promoMsg(msg + '.', 'no'); update(); }
+      $('err').textContent = msg + '. Probeer het nog eens.';
     }).finally(() => { btn.disabled = false; $('ctaText').textContent = label; });
   });
+  /* ---------- discount code ---------- */
+  function promoMsg(t, cls) { const m = $('promoMsg'); m.textContent = t; m.className = 'promomsg' + (cls ? ' ' + cls : ''); }
+  function applyPromo() {
+    if (DISC) { DISC = null; $('promo').value = ''; $('promo').disabled = false; $('promoBtn').textContent = 'Toepassen'; promoMsg(''); update(); return; }
+    const code = $('promo').value.trim().toUpperCase(); if (!code) { $('promo').focus(); return; }
+    $('promoBtn').disabled = true;
+    rpc('cb_check_code', { p_code: code }).then(j => {
+      if (!j || !j.valid) { promoMsg('Deze code werkt niet. Kijk hem even na.', 'no'); return; }
+      DISC = j; $('promo').value = j.code; $('promo').disabled = true; $('promoBtn').textContent = 'Verwijderen';
+      promoMsg(`✓ Code ${j.code}: ${discLabel()}` + (j.kind === 'freeship' && zone() ? ' (je levering is al gratis)' : ''), 'ok'); update();
+    }).catch(() => promoMsg('Even geen verbinding. Probeer het zo nog eens.', 'no')).finally(() => { $('promoBtn').disabled = false; });
+  }
+  $('promoBtn').addEventListener('click', applyPromo);
+  $('promo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyPromo(); } });
   /* ---------- order placed: BOT goes into its box ---------- */
   let animStart = 0, animOn = false;
   function placed() {

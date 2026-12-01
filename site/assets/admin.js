@@ -13,7 +13,7 @@
   try { key = sessionStorage.getItem('cbk') || ''; } catch (e) {}
 
   async function load() {
-    try { orders = await rpc('cb_orders_list', { p_key: key }); $('login').hidden = true; $('app').hidden = false; try { sessionStorage.setItem('cbk', key); } catch (e) {} render(); }
+    try { orders = await rpc('cb_orders_list', { p_key: key }); $('login').hidden = true; $('app').hidden = false; try { sessionStorage.setItem('cbk', key); } catch (e) {} render(); loadCodes(); }
     catch (e) { $('lerr').textContent = 'Verkeerde sleutel of geen verbinding.'; $('login').hidden = false; $('app').hidden = true; }
   }
   function render() {
@@ -33,7 +33,7 @@
           <div><small>BOT</small><span class="dot" style="background:${HEX[o.color] || '#ccc'}"></span>BOT Lite · ${esc(o.color)}<br>Gravering: ${o.engraving ? '<b>' + esc(o.engraving) + '</b>' : 'geen'}</div>
           <div><small>Kaartje</small>${o.card ? esc(CARD[o.card_design] || '') + '<br>Aan: ' + esc(o.card_to || '–') + ' · Van: ' + esc(o.card_from || '–') + '<br><i>' + esc(o.card_text || '') + '</i>' : 'nee'}</div>
           <div><small>Inpakken</small>${o.wrap ? esc(PAPER[o.wrap_paper] || '') : 'nee'}</div>
-          <div><small>Totaal</small><span class="total">${eur(o.total_cents)}</span>${o.shipping_cents ? '<br>waarvan verzending ' + eur(o.shipping_cents) : ''}</div>
+          <div><small>Totaal</small><span class="total">${eur(o.total_cents)}</span>${o.shipping_cents ? '<br>waarvan verzending ' + eur(o.shipping_cents) : ''}${o.discount_cents ? '<br>korting ' + esc(o.discount_code) + ': −' + eur(o.discount_cents) : ''}</div>
         </div>
         <div class="act"><label>Status <select data-id="${o.id}">${STAT.map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
       </article>`).join('') : '<p class="empty">Nog geen bestellingen hier.</p>';
@@ -44,5 +44,20 @@
   $('list').addEventListener('change', async e => { const s = e.target.closest('select[data-id]'); if (!s) return;
     try { await rpc('cb_order_set_status', { p_key: key, p_id: +s.dataset.id, p_status: s.value }); const o = orders.find(x => x.id == s.dataset.id); if (o) o.status = s.value; render(); }
     catch (err) { alert('Opslaan mislukt'); } });
+  /* discount codes */
+  let codes = [];
+  const kindTxt = c => c.kind === 'percent' ? c.value + '% korting' : c.kind === 'amount' ? eur(c.value) + ' korting' : 'gratis verzending';
+  async function loadCodes() { try { codes = await rpc('cb_discount_list', { p_key: key }); } catch (e) { codes = []; } renderCodes(); }
+  function renderCodes() {
+    $('codes').innerHTML = codes.length ? codes.map(c => `<div class="crow${c.active ? '' : ' off'}"><b>${esc(c.code)}</b><span>${esc(kindTxt(c))}</span><span>${c.uses}${c.max_uses ? ' / ' + c.max_uses : ''} keer gebruikt</span>
+      <button type="button" data-code="${esc(c.code)}">${c.active ? 'Uitzetten' : 'Aanzetten'}</button></div>`).join('') : '<p class="hintc">Nog geen codes.</p>';
+  }
+  $('cf').addEventListener('submit', async e => { e.preventDefault();
+    const kind = $('c_kind').value, raw = +$('c_val').value || 0, max = $('c_max').value ? +$('c_max').value : null;
+    const value = kind === 'amount' ? Math.round(raw * 100) : kind === 'percent' ? Math.min(100, Math.round(raw)) : 0;
+    try { await rpc('cb_discount_save', { p_key: key, p_code: $('c_code').value.trim().toUpperCase(), p_kind: kind, p_value: value, p_max_uses: max, p_active: true }); $('cf').reset(); loadCodes(); }
+    catch (err) { $('codes').insertAdjacentHTML('afterbegin', '<p class="err">Opslaan mislukt: code moet 3 tot 20 tekens zijn.</p>'); } });
+  $('codes').addEventListener('click', async e => { const b = e.target.closest('[data-code]'); if (!b) return; const c = codes.find(x => x.code === b.dataset.code);
+    try { await rpc('cb_discount_save', { p_key: key, p_code: c.code, p_kind: c.kind, p_value: c.value, p_max_uses: c.max_uses, p_active: !c.active }); loadCodes(); } catch (err) {} });
   if (key) load();
 })();
