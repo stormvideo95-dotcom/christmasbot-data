@@ -193,7 +193,11 @@
   setTimeout(loadStock, 0); setInterval(loadStock, 60000);
   const PRE_DEADLINE = new Date(2026, 11, 5, 23, 59);
   const dots = $('dots'); for (let i = 0; i < STOCK_MAX; i++) dots.insertAdjacentHTML('beforeend', '<i></i>');
-  let pay = 'bancontact';
+  let pay = 'overschrijving';
+  /* school mode: unlocked by the code SCHOOL (or the link /school) */
+  let SCHOOL = false, where = '';
+  const schoolDel = () => SCHOOL && where === 'school';
+  const klas = () => $('klas').value.trim();
   /* delivery area: only Buggenhout (9255) and Laforêt (5550) */
   const norm = v => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   function zone() {
@@ -208,20 +212,26 @@
   /* bpost fallback */
   let ship = '', pudo = -1, PUDOS = [];
   const SHIP = { pickup: 640, home: 810 };
-  function shipCents() { return zone() === false && ship ? SHIP[ship] : 0; }
+  function shipCents() { return !schoolDel() && zone() === false && ship ? SHIP[ship] : 0; }
   const BPOST_ETA = '1 à 2 werkdagen na verzending';
-  function etaTxt() { const z = zone(); return z ? z.eta : BPOST_ETA; }
+  function etaTxt() { if (schoolDel()) return 'afgegeven op school'; const z = zone(); return z ? z.eta : BPOST_ETA; }
   function whereTxt() {
+    if (schoolDel()) return klas() ? `school (klas ${klas()})` : 'school';
     if (zone() === false && ship === 'pickup' && PUDOS[pudo]) return `afhaalpunt ${PUDOS[pudo].name} (${PUDOS[pudo].addr})`;
     return `${$('st').value.trim()}, ${$('pc').value.trim()} ${$('ct').value.trim()}`;
   }
   function renderDeliv() {
     const z = zone(), el = $('deliv');
     el.className = 'deliv'; el.textContent = '';
-    $('personalBox').hidden = !z; if (z) $('persEta').textContent = `Normaal geleverd ${z.eta}.`;
-    $('shipBox').hidden = z !== false;
-    if (z === false) makePudos();
-    $('payWait').hidden = z !== null; $('pays').hidden = !z; $('linkBox').hidden = z !== false;
+    const sd = schoolDel(), noAddr = SCHOOL && where !== 'adres';
+    $('schoolBox').hidden = !SCHOOL; $('klasBox').hidden = !sd; $('addrBox').hidden = noAddr;
+    $('personalBox').hidden = noAddr || !z; if (z) $('persEta').textContent = `Normaal geleverd ${z.eta}.`;
+    $('shipBox').hidden = noAddr || z !== false;
+    if (!noAddr && z === false) makePudos();
+    const ready = sd || (!noAddr && z !== null);
+    $('payWait').textContent = SCHOOL && !where ? 'Kies eerst waar je hem wilt krijgen.' : 'Vul eerst je adres in, dan zie je hoe je kunt betalen.';
+    $('payWait').hidden = ready; $('pays').hidden = !ready;
+    $('cashOpt').hidden = !SCHOOL; if (!SCHOOL && pay === 'cash') { pay = 'overschrijving'; press($('pays'), 'method', pay); }
     update();
   }
   /* real bpost pick-up points (OpenStreetMap via github.com/stormvideo95-dotcom/christmasbot-data) + Belgian postcode centres */
@@ -263,10 +273,10 @@
   $('ships').addEventListener('click', e => { const b = e.target.closest('[data-ship]'); if (!b) return; ship = b.dataset.ship; press($('ships'), 'ship', ship); $('pudoBox').hidden = ship !== 'pickup'; $('err').textContent = ''; update(); });
   ['st', 'pc', 'ct'].forEach(id => $(id).addEventListener('input', renderDeliv));
   $('pc').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
-  const PAYTXT = { bancontact: 'Bancontact' };
   const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-  press($('pays'), 'method', 'bancontact');
-  $('pays').addEventListener('click', e => { const b = e.target.closest('[data-method]'); if (!b) return; pay = 'bancontact'; press($('pays'), 'method', 'bancontact'); renderStock(); });
+  press($('pays'), 'method', pay);
+  $('pays').addEventListener('click', e => { const b = e.target.closest('[data-method]'); if (!b || b.hidden) return; pay = b.dataset.method; press($('pays'), 'method', pay); $('err').textContent = ''; renderStock(); update(); });
+  $('schoolOpts').addEventListener('click', e => { const b = e.target.closest('[data-where]'); if (!b) return; where = b.dataset.where; press($('schoolOpts'), 'where', where); $('err').textContent = ''; renderDeliv(); if (where === 'school') $('klas').focus(); });
   function renderStock() {
     const pre = stock <= 0;
     $('stockNum').textContent = `${Math.max(stock, 0)}/${STOCK_MAX}`;
@@ -283,8 +293,8 @@
 
   let DISC = null;
   function discCents() { if (!DISC) return 0; const items = 1999 + (S.card ? 25 : 0) + (S.wrap ? 25 : 0);
-    if (DISC.kind === 'percent') return Math.round(items * Math.min(DISC.value, 100) / 100); if (DISC.kind === 'amount') return Math.min(DISC.value, items); return shipCents(); }
-  function discLabel() { return DISC.kind === 'percent' ? `${DISC.value}% korting` : DISC.kind === 'amount' ? `${eur(DISC.value)} korting` : 'gratis verzending met bpost'; }
+    if (DISC.kind === 'percent') return Math.round(items * Math.min(DISC.value, 100) / 100); if (DISC.kind === 'amount') return Math.min(DISC.value, items); return DISC.kind === 'freeship' ? shipCents() : 0; }
+  function discLabel() { return DISC.kind === 'percent' ? `${DISC.value}% korting` : DISC.kind === 'amount' ? `${eur(DISC.value)} korting` : DISC.kind === 'school' ? 'schoolmodus aan. Je kunt hem nu op school laten afgeven en cash betalen' : 'gratis verzending met bpost'; }
   function totalCents() { return 1999 + (S.card ? 25 : 0) + (S.wrap ? 25 : 0) + shipCents() - discCents(); }
   function update() {
     const col = COLORS.find(c => c.id === S.color);
@@ -295,7 +305,8 @@
     $('chips').innerHTML = chips.map(t => `<span class="chip">${t.replace(/[&<>]/g, '')}</span>`).join('');
     $('summary').innerHTML = [['BOT Lite · ' + col.name, 1999], engName() ? ['Gravering: ' + engName().replace(/[&<>]/g, ''), 0] : (S.engOn ? null : ['Geen gravering', null]),
       S.card ? ['Kaartje: ' + CARDS[S.cardDesign - 1].name, 25] : null, S.wrap ? ['Inpakken: ' + PAPERS[S.paper - 1].name, 25] : null,
-      shipCents() ? ['bpost ' + (ship === 'pickup' ? 'afhaalpunt' : 'thuis'), shipCents()] : zone() ? ['Persoonlijke levering', 0] : null,
+      schoolDel() ? ['School levering', 0] : shipCents() ? ['bpost ' + (ship === 'pickup' ? 'afhaalpunt' : 'thuis'), shipCents()] : (!SCHOOL || where === 'adres') && zone() ? ['Persoonlijke levering', 0] : null,
+      SCHOOL && pay === 'cash' ? ['Betaling: cash, buiten de school', null] : null,
       discCents() ? ['Korting (' + DISC.code.replace(/[&<>]/g, '') + ')', -discCents()] : null]
       .filter(Boolean).map(([l, c]) => `<div${c < 0 ? ' class="disc"' : ''}><span>${l}</span><b>${c < 0 ? '−' + eur(-c) : c ? eur(c) : c === 0 ? 'gratis' : '–'}</b></div>`).join('') + `<div class="sum"><span>Totaal</span><b>${eur(totalCents())}</b></div>`;
   }
@@ -352,30 +363,32 @@
   /* ---------- submit ---------- */
   $('form').addEventListener('submit', e => {
     e.preventDefault();
-    const need = [['nm', 'je naam'], ['em', 'je e-mail'], ['st', 'je straat en huisnummer'], ['pc', 'je postcode'], ['ct', 'je gemeente']];
+    if (SCHOOL && !where) { $('err').textContent = 'Kies nog waar je hem wilt krijgen: op school of naar een adres.'; $('schoolOpts').querySelector('button').focus(); return; }
+    const sd = schoolDel();
+    const need = [['nm', 'je naam'], ['em', 'je e-mail']].concat(sd ? [] : [['st', 'je straat en huisnummer'], ['pc', 'je postcode'], ['ct', 'je gemeente']]);
     const miss = need.filter(([id]) => !$(id).value.trim());
     if (miss.length) { $('err').textContent = 'Vul nog in: ' + miss.map(m => m[1]).join(', ') + '.'; $(miss[0][0]).focus(); return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($('em').value.trim())) { $('err').textContent = 'Dat e-mailadres klopt niet. Kijk het even na.'; $('em').focus(); return; }
-    if (zone() === null) { $('err').textContent = 'Vul je adres volledig in.'; $('pc').focus(); return; }
-    if (zone() === false && !ship) { $('err').textContent = 'Kies hoe bpost hem mag leveren: afhaalpunt of thuis.'; $('ships').querySelector('button').focus(); return; }
-    if (zone() === false && !chan) { $('err').textContent = 'Kies hoe je de betaallink wilt krijgen: WhatsApp of mail.'; $('chans').querySelector('button').focus(); return; }
-    if (zone() === false && chan === 'whatsapp' && !/^(\+32|0032|0)4\d{8}$/.test($('ph').value.replace(/[\s./-]/g, ''))) { $('err').textContent = 'Vul een geldig Belgisch gsm-nummer in (04..).'; $('ph').focus(); return; }
-    if (zone() === false && ship === 'pickup' && pudo < 0) { $('err').textContent = 'Kies nog een afhaalpunt op de kaart.'; $('pudoList').querySelector('button').focus(); return; }
+    if (!sd && zone() === null) { $('err').textContent = 'Vul je adres volledig in.'; $('pc').focus(); return; }
+    if (!sd && zone() === false && !ship) { $('err').textContent = 'Kies hoe bpost hem mag leveren: afhaalpunt of thuis.'; $('ships').querySelector('button').focus(); return; }
+    if (!sd && zone() === false && ship === 'pickup' && pudo < 0) { $('err').textContent = 'Kies nog een afhaalpunt op de kaart.'; $('pudoList').querySelector('button').focus(); return; }
     if (!pay) { $('err').textContent = 'Kies nog hoe je wilt betalen.'; $('pays').querySelector('button').focus(); return; }
     $('err').textContent = '';
     const btn = $('form').querySelector('button[type=submit]'); btn.disabled = true; const label = $('ctaText').textContent; $('ctaText').textContent = 'Even geduld…';
     const z = zone();
     const order = { model: 'lite', color: S.color, engraving: engName(), card: S.card, card_design: S.cardDesign, card_text: S.cardText, card_to: S.cardTo, card_from: S.cardFrom,
       wrap: S.wrap, wrap_paper: S.paper, customer_name: $('nm').value, email: $('em').value, street: $('st').value, postcode: $('pc').value, city: $('ct').value,
-      discount_code: DISC ? DISC.code : '', pay_channel: z ? '' : chan, phone: !z && chan === 'whatsapp' ? $('ph').value : '',
-      delivery: z ? 'personal' : ship === 'pickup' ? 'bpost_pickup' : 'bpost_home', pickup_point: ship === 'pickup' && PUDOS[pudo] ? `${PUDOS[pudo].name}, ${PUDOS[pudo].addr}` : '' };
+      discount_code: DISC ? DISC.code : '', payment: SCHOOL && pay === 'cash' ? 'cash' : 'overschrijving', note: sd ? klas() : '',
+      delivery: sd ? 'school' : z ? 'personal' : ship === 'pickup' ? 'bpost_pickup' : 'bpost_home', pickup_point: !sd && ship === 'pickup' && PUDOS[pudo] ? `${PUDOS[pudo].name}, ${PUDOS[pudo].addr}` : '' };
     rpc('cb_place_order', { o: order }).then(res => {
       const wasPre = !!res.preorder;
       $('code').textContent = res.code;
       $('okTitle').textContent = wasPre ? 'Bedankt voor je pre-order!' : 'Bedankt voor je bestelling!';
       $('okText').textContent = `${wasPre ? 'Pre-order' : 'Bestelling'} van ${eur(res.total_cents)}. Levering naar ${whereTxt()}, ${etaTxt()}. Bewaar je bestelnummer.`;
       steps.forEach(s => s.hidden = true); $('ok').hidden = false; hop = 1;
-      showPay(res); LAST = res; loadStock();
+      LAST = res; loadStock();
+      if (res.payment === 'cash') { CASH = res.total_cents; $('payPanel').hidden = true; $('payLater').hidden = true; $('cashPanel').hidden = false; $('cashAmt').textContent = eur(res.total_cents); placed(); return; }
+      showPay(res);
       if (PAYOK) { $('payPanel').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); $('paidBtn').focus({ preventScroll: true }); }
       else placed();
     }).catch(err => {
@@ -384,10 +397,7 @@
       $('err').textContent = msg + '. Probeer het nog eens.';
     }).finally(() => { btn.disabled = false; $('ctaText').textContent = label; });
   });
-  /* ---------- payment link channel (customers outside the personal-delivery addresses) ---------- */
-  let chan = '';
-  $('chans').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (!b) return; chan = b.dataset.ch; press($('chans'), 'ch', chan); $('phBox').hidden = chan !== 'whatsapp'; $('err').textContent = ''; if (chan === 'whatsapp') $('ph').focus(); });
-  $('em').addEventListener('input', () => { const v = $('em').value.trim(); $('mailHint').textContent = v ? 'Naar ' + v + '.' : 'Naar je e-mailadres.'; });
+  let CASH = 0;
   /* ---------- bank transfer: EPC QR + copy buttons ---------- */
   let PAYOK = false;
   const fmtIban = v => v.replace(/(.{4})/g, '$1 ').trim();
@@ -395,7 +405,6 @@
     const iban = String(res.pay_iban || ''), name = String(res.pay_name || ''), ref = String(res.pay_ref || ''), cents = Number(res.total_cents);
     PAYOK = /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban) && name.length > 1 && /^\+\+\+\d{3}\/\d{4}\/\d{5}\+\+\+$/.test(ref) && cents > 0;
     $('payPanel').hidden = !PAYOK; $('payLater').hidden = PAYOK;
-    if (res.pay_channel) $('payLater').textContent = res.pay_channel === 'whatsapp' ? 'Storm stuurt je binnen 24 uur een betaallink via WhatsApp.' : 'Storm stuurt je binnen 24 uur een betaallink via mail.';
     if (!PAYOK) return;
     const amount = (cents / 100).toFixed(2);
     $('payPanel').classList.toggle('mobile', MOBILE);
@@ -418,18 +427,25 @@
   }
   /* ---------- discount code ---------- */
   function promoMsg(t, cls) { const m = $('promoMsg'); m.textContent = t; m.className = 'promomsg' + (cls ? ' ' + cls : ''); }
+  function setSchool(on) { SCHOOL = on; if (!on) { where = ''; press($('schoolOpts'), 'where', ''); } renderDeliv(); }
+  let quiet = false;
   function applyPromo() {
-    if (DISC) { DISC = null; $('promo').value = ''; $('promo').disabled = false; $('promoBtn').textContent = 'Toepassen'; promoMsg(''); update(); return; }
+    if (DISC) { DISC = null; setSchool(false); $('promo').value = ''; $('promo').disabled = false; $('promoBtn').textContent = 'Toepassen'; promoMsg(''); update(); return; }
     const code = $('promo').value.trim().toUpperCase(); if (!code) { $('promo').focus(); return; }
     $('promoBtn').disabled = true;
     rpc('cb_check_code', { p_code: code }).then(j => {
       if (!j || !j.valid) { promoMsg('Deze code werkt niet. Kijk hem even na.', 'no'); return; }
       DISC = j; $('promo').value = j.code; $('promo').disabled = true; $('promoBtn').textContent = 'Verwijderen';
-      promoMsg(`✓ Code ${j.code}: ${discLabel()}` + (j.kind === 'freeship' && zone() ? ' (je levering is al gratis)' : ''), 'ok'); update();
+      promoMsg(`✓ Code ${j.code}: ${discLabel()}` + (j.kind === 'freeship' && zone() ? ' (je levering is al gratis)' : ''), 'ok');
+      setSchool(j.kind === 'school'); update();
+      if (j.kind === 'school' && !quiet) $('schoolBox').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' });
     }).catch(() => promoMsg('Even geen verbinding. Probeer het zo nog eens.', 'no')).finally(() => { $('promoBtn').disabled = false; });
   }
-  $('promoBtn').addEventListener('click', applyPromo);
-  $('promo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyPromo(); } });
+  $('promoBtn').addEventListener('click', () => { quiet = false; applyPromo(); });
+  /* a link like /school or /bestellen?code=SCHOOL fills in and applies the code */
+  try { const q = new URLSearchParams(location.search).get('code') || (/^\/school\/?$/i.test(location.pathname) ? 'SCHOOL' : '');
+    if (q && /^[A-Za-z0-9]{3,20}$/.test(q)) { $('promo').value = q.toUpperCase(); quiet = true; applyPromo(); } } catch (e) {}
+  $('promo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); quiet = false; applyPromo(); } });
   /* ---------- order placed: BOT goes into its box ---------- */
   let animStart = 0, animOn = false;
   let LAST = null;
@@ -441,7 +457,7 @@
   function placed(paid) {
     $('celTitle').textContent = paid ? 'Bedankt voor je betaling!' : 'Bestelling geplaatst!';
     $('celebrate').hidden = false; $('celClose').hidden = true; $('celText').textContent = 'Je BOT gaat in zijn doosje…'; document.body.style.overflow = 'hidden';
-    setTimeout(() => { $('celText').textContent = (paid ? 'Storm kijkt je betaling na en maakt je BOT klaar.' : PAYOK ? 'Nu nog betalen met je bank-app.' : `Je krijgt binnen 24 uur een betaallink via ${chan === 'whatsapp' ? 'WhatsApp' : 'mail'}.`) + ` Verwachte levering: ${etaTxt()}.`; $('celClose').firstChild.textContent = 'Verder '; $('celClose').hidden = false; $('celClose').focus(); }, RM ? 0 : 3700);
+    setTimeout(() => { $('celText').textContent = (paid ? 'Storm kijkt je betaling na en maakt je BOT klaar.' : CASH ? `Betaal ${eur(CASH)} cash aan Storm, buiten de school.` : PAYOK ? 'Nu nog betalen met je bank-app.' : 'Je krijgt de betaalgegevens binnen 24 uur per mail.') + ` Verwachte levering: ${etaTxt()}.`; $('celClose').firstChild.textContent = 'Verder '; $('celClose').hidden = false; $('celClose').focus(); }, RM ? 0 : 3700);
     animStart = performance.now(); animOn = true; requestAnimationFrame(boxFrame);
   }
   $('celClose').addEventListener('click', () => { $('celebrate').hidden = true; animOn = false; document.body.style.overflow = ''; $('ok').scrollIntoView({ block: 'center' }); });

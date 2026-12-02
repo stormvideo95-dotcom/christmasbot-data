@@ -7,7 +7,7 @@
   const eur = c => '€' + (c / 100).toFixed(2).replace('.', ',');
   const HEX = { groen: '#9be86a', rood: '#ff6b6b', blauw: '#5fb4ff', geel: '#ffd84d' };
   const CARD = ['', 'Sneeuw', 'Kerstboom', 'Cadeautje', 'Sterren'], PAPER = ['', 'Rood met katjes', 'Kraft met teckels', 'Kraft met hulst'];
-  const DEL = { personal: 'Persoonlijke levering (gratis)', bpost_pickup: 'bpost afhaalpunt', bpost_home: 'bpost thuis' };
+  const DEL = { personal: 'Persoonlijke levering (gratis)', bpost_pickup: 'bpost afhaalpunt', bpost_home: 'bpost thuis', school: 'Op school afgeven (gratis)' };
   const STAT = ['nieuw', 'betaald', 'verzonden', 'geleverd', 'geannuleerd'];
   let key = '', orders = [], filter = 'alle';
   try { key = sessionStorage.getItem('cbk') || ''; } catch (e) {}
@@ -31,11 +31,11 @@
         <div class="grid">
           <div><small>Klant</small>${esc(o.customer_name)}<br><a class="mail" href="mailto:${esc(o.email)}?subject=${encodeURIComponent('Je Christmas BOT ' + o.order_code)}">${esc(o.email)}</a></div>
           <div><small>Adres</small>${esc(o.street)}<br>${esc(o.postcode)} ${esc(o.city)}</div>
-          <div><small>Levering</small>${esc(DEL[o.delivery] || o.delivery || '–')}${o.pickup_point ? '<br>' + esc(o.pickup_point) : ''}</div>
+          <div><small>Levering</small>${esc(DEL[o.delivery] || o.delivery || '–')}${o.pickup_point ? '<br>' + esc(o.pickup_point) : ''}${o.delivery === 'school' && o.note ? '<br>Klas: <b>' + esc(o.note) + '</b>' : ''}</div>
           <div><small>BOT</small><span class="dot" style="background:${HEX[o.color] || '#ccc'}"></span>BOT Lite · ${esc(o.color)}<br>Gravering: ${o.engraving ? '<b>' + esc(o.engraving) + '</b>' : 'geen'}</div>
           <div><small>Kaartje</small>${o.card ? esc(CARD[o.card_design] || '') + '<br>Aan: ' + esc(o.card_to || '–') + ' · Van: ' + esc(o.card_from || '–') + '<br><i>' + esc(o.card_text || '') + '</i>' : 'nee'}</div>
           <div><small>Inpakken</small>${o.wrap ? esc(PAPER[o.wrap_paper] || '') : 'nee'}</div>
-          <div><small>Mededeling</small>${o.pay_ref ? '<span class="ref">' + esc(o.pay_ref) + '</span>' : '–'}<br><small style="margin-top:6px">Betaling</small>${o.pay_channel === 'whatsapp' ? 'betaallink via WhatsApp<br>' + esc(o.phone || '') + ' <a class="mail" target="_blank" rel="noopener" href="https://wa.me/32' + esc(String(o.phone || '').replace(/^0/, '')) + '?text=' + encodeURIComponent('Hoi ' + o.customer_name + '! Hier is de betaallink voor je Christmas BOT ' + o.order_code + ' (' + eur(o.total_cents) + '): ') + '">Open WhatsApp</a>' : o.pay_channel === 'mail' ? 'betaallink via mail' : o.pay_channel === 'qr' ? 'QR / overschrijving' : esc(o.payment || '')}</div>
+          <div><small>Mededeling</small>${o.pay_ref ? '<span class="ref">' + esc(o.pay_ref) + '</span>' : '–'}<br><small style="margin-top:6px">Betaling</small>${o.payment === 'cash' ? '<b>cash, buiten de school</b>' : o.pay_channel === 'whatsapp' ? 'betaallink via WhatsApp<br>' + esc(o.phone || '') + ' <a class="mail" target="_blank" rel="noopener" href="https://wa.me/32' + esc(String(o.phone || '').replace(/^0/, '')) + '?text=' + encodeURIComponent('Hoi ' + o.customer_name + '! Hier is de betaallink voor je Christmas BOT ' + o.order_code + ' (' + eur(o.total_cents) + '): ') + '">Open WhatsApp</a>' : o.pay_channel === 'mail' ? 'betaallink via mail' : o.pay_channel === 'qr' ? 'QR / overschrijving' : esc(o.payment || '')}</div>
           <div><small>Totaal</small><span class="total">${eur(o.total_cents)}</span>${o.shipping_cents ? '<br>waarvan verzending ' + eur(o.shipping_cents) : ''}${o.discount_cents ? '<br>korting ' + esc(o.discount_code) + ': −' + eur(o.discount_cents) : ''}</div>
         </div>
         <div class="act"><label>Status <select data-id="${o.id}">${STAT.map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
@@ -61,7 +61,7 @@
   $('outBtn').addEventListener('click', () => { try { sessionStorage.removeItem('cbk'); } catch (e) {} key = ''; location.replace(location.pathname); });
   /* discount codes */
   let codes = [];
-  const kindTxt = c => c.kind === 'percent' ? c.value + '% korting' : c.kind === 'amount' ? eur(c.value) + ' korting' : 'gratis verzending';
+  const kindTxt = c => c.kind === 'percent' ? c.value + '% korting' : c.kind === 'amount' ? eur(c.value) + ' korting' : c.kind === 'school' ? 'schoolmodus (school levering + cash)' : 'gratis verzending';
   async function loadCodes() { try { codes = await rpc('cb_discount_list', { p_key: key }); } catch (e) { codes = []; } renderCodes(); }
   function renderCodes() {
     $('codes').innerHTML = codes.length ? codes.map(c => `<div class="crow${c.active ? '' : ' off'}"><b>${esc(c.code)}</b><span>${esc(kindTxt(c))}</span><span>${c.uses}${c.max_uses ? ' / ' + c.max_uses : ''} keer gebruikt</span>

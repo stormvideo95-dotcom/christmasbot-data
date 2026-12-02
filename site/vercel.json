@@ -1,1 +1,1 @@
-{"cleanUrls": true}
+{"cleanUrls": true, "redirects": [{"source": "/school", "destination": "/bestellen?code=SCHOOL", "permanent": false}]}

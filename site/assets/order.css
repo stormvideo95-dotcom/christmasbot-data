@@ -211,3 +211,7 @@ button:focus-visible, .opt:focus-visible { outline: 3px solid var(--red); outlin
 a.cta { text-decoration: none; }
 .paidbtn.done { background: #fff; pointer-events: none; }
 .cta[disabled] { opacity: .6; pointer-events: none; }
+.opt[hidden],#addrBox[hidden],#schoolBox[hidden]{display:none!important}
+.schooltag{display:inline-block;margin-left:8px;vertical-align:3px;font:800 11px/1 "Nunito Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;background:#ffd84d;color:#0b2a1f;border:2px solid #082016;border-radius:99px;padding:4px 9px}
+#schoolBox{margin-bottom:6px}
+.cashpanel .cashamt{font-family:Unbounded,"Arial Black",sans-serif;font-size:30px;margin:6px 0 4px}
