@@ -197,7 +197,6 @@
   /* school mode: unlocked by the code SCHOOL (or the link /school) */
   let SCHOOL = false, where = '';
   const schoolDel = () => SCHOOL && where === 'school';
-  const klas = () => $('klas').value.trim();
   /* delivery area: only Buggenhout (9255) and Laforêt (5550) */
   const norm = v => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   function zone() {
@@ -216,7 +215,7 @@
   const BPOST_ETA = '1 à 2 werkdagen na verzending';
   function etaTxt() { if (schoolDel()) return 'afgegeven op school'; const z = zone(); return z ? z.eta : BPOST_ETA; }
   function whereTxt() {
-    if (schoolDel()) return klas() ? `school (klas ${klas()})` : 'school';
+    if (schoolDel()) return 'school';
     if (zone() === false && ship === 'pickup' && PUDOS[pudo]) return `afhaalpunt ${PUDOS[pudo].name} (${PUDOS[pudo].addr})`;
     return `${$('st').value.trim()}, ${$('pc').value.trim()} ${$('ct').value.trim()}`;
   }
@@ -224,7 +223,7 @@
     const z = zone(), el = $('deliv');
     el.className = 'deliv'; el.textContent = '';
     const sd = schoolDel(), noAddr = SCHOOL && where !== 'adres';
-    $('schoolBox').hidden = !SCHOOL; $('klasBox').hidden = !sd; $('addrBox').hidden = noAddr;
+    $('schoolBox').hidden = !SCHOOL; $('addrBox').hidden = noAddr;
     $('personalBox').hidden = noAddr || !z; if (z) $('persEta').textContent = `Normaal geleverd ${z.eta}.`;
     $('shipBox').hidden = noAddr || z !== false;
     if (!noAddr && z === false) makePudos();
@@ -275,8 +274,8 @@
   $('pc').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
   const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   press($('pays'), 'method', pay);
-  $('pays').addEventListener('click', e => { const b = e.target.closest('[data-method]'); if (!b || b.hidden) return; pay = b.dataset.method; press($('pays'), 'method', pay); $('err').textContent = ''; renderStock(); update(); });
-  $('schoolOpts').addEventListener('click', e => { const b = e.target.closest('[data-where]'); if (!b) return; where = b.dataset.where; press($('schoolOpts'), 'where', where); $('err').textContent = ''; renderDeliv(); if (where === 'school') $('klas').focus(); });
+  $('pays').addEventListener('click', e => { const b = e.target.closest('[data-method]'); if (!b || b.hidden || b.disabled) return; pay = b.dataset.method; press($('pays'), 'method', pay); $('err').textContent = ''; renderStock(); update(); });
+  $('schoolOpts').addEventListener('click', e => { const b = e.target.closest('[data-where]'); if (!b) return; where = b.dataset.where; press($('schoolOpts'), 'where', where); $('err').textContent = ''; renderDeliv(); });
   function renderStock() {
     const pre = stock <= 0;
     $('stockNum').textContent = `${Math.max(stock, 0)}/${STOCK_MAX}`;
@@ -294,7 +293,7 @@
   let DISC = null;
   function discCents() { if (!DISC) return 0; const items = 1999 + (S.card ? 25 : 0) + (S.wrap ? 25 : 0);
     if (DISC.kind === 'percent') return Math.round(items * Math.min(DISC.value, 100) / 100); if (DISC.kind === 'amount') return Math.min(DISC.value, items); return DISC.kind === 'freeship' ? shipCents() : 0; }
-  function discLabel() { return DISC.kind === 'percent' ? `${DISC.value}% korting` : DISC.kind === 'amount' ? `${eur(DISC.value)} korting` : DISC.kind === 'school' ? 'schoolmodus aan. Je kunt hem nu op school laten afgeven en cash betalen' : 'gratis verzending met bpost'; }
+  function discLabel() { return DISC.kind === 'percent' ? `${DISC.value}% korting` : DISC.kind === 'amount' ? `${eur(DISC.value)} korting` : DISC.kind === 'school' ? 'schoolmodus aan. Je kunt hem nu gratis op school laten afgeven' : 'gratis verzending met bpost'; }
   function totalCents() { return 1999 + (S.card ? 25 : 0) + (S.wrap ? 25 : 0) + shipCents() - discCents(); }
   function update() {
     const col = COLORS.find(c => c.id === S.color);
@@ -306,7 +305,6 @@
     $('summary').innerHTML = [['BOT Lite · ' + col.name, 1999], engName() ? ['Gravering: ' + engName().replace(/[&<>]/g, ''), 0] : (S.engOn ? null : ['Geen gravering', null]),
       S.card ? ['Kaartje: ' + CARDS[S.cardDesign - 1].name, 25] : null, S.wrap ? ['Inpakken: ' + PAPERS[S.paper - 1].name, 25] : null,
       schoolDel() ? ['School levering', 0] : shipCents() ? ['bpost ' + (ship === 'pickup' ? 'afhaalpunt' : 'thuis'), shipCents()] : (!SCHOOL || where === 'adres') && zone() ? ['Persoonlijke levering', 0] : null,
-      SCHOOL && pay === 'cash' ? ['Betaling: cash, buiten de school', null] : null,
       discCents() ? ['Korting (' + DISC.code.replace(/[&<>]/g, '') + ')', -discCents()] : null]
       .filter(Boolean).map(([l, c]) => `<div${c < 0 ? ' class="disc"' : ''}><span>${l}</span><b>${c < 0 ? '−' + eur(-c) : c ? eur(c) : c === 0 ? 'gratis' : '–'}</b></div>`).join('') + `<div class="sum"><span>Totaal</span><b>${eur(totalCents())}</b></div>`;
   }
@@ -378,7 +376,7 @@
     const z = zone();
     const order = { model: 'lite', color: S.color, engraving: engName(), card: S.card, card_design: S.cardDesign, card_text: S.cardText, card_to: S.cardTo, card_from: S.cardFrom,
       wrap: S.wrap, wrap_paper: S.paper, customer_name: $('nm').value, email: $('em').value, street: $('st').value, postcode: $('pc').value, city: $('ct').value,
-      discount_code: DISC ? DISC.code : '', payment: SCHOOL && pay === 'cash' ? 'cash' : 'overschrijving', note: sd ? klas() : '',
+      discount_code: DISC ? DISC.code : '', payment: 'overschrijving',
       delivery: sd ? 'school' : z ? 'personal' : ship === 'pickup' ? 'bpost_pickup' : 'bpost_home', pickup_point: !sd && ship === 'pickup' && PUDOS[pudo] ? `${PUDOS[pudo].name}, ${PUDOS[pudo].addr}` : '' };
     rpc('cb_place_order', { o: order }).then(res => {
       const wasPre = !!res.preorder;

@@ -126,7 +126,6 @@
           <button type="button" class="opt" data-where="adres" aria-pressed="false"><span class="tick" aria-hidden="true">✓</span>
             <h3>Naar een adres</h3><span class="pd">Persoonlijk of met bpost, zoals gewoon.</span></button>
         </div>
-        <label class="f" for="klas" id="klasBox" hidden style="margin-top:12px">Klas (zodat Storm je vindt)<input type="text" id="klas" maxlength="20" autocomplete="off" placeholder="bv. 2B"></label>
       </div>
       <div id="addrBox">
       <label class="f" for="st">Straat en huisnummer<input type="text" id="st" autocomplete="street-address" placeholder="Kerkstraat 12"></label>
@@ -168,9 +167,9 @@
         <button type="button" class="opt" data-method="overschrijving" aria-pressed="false"><span class="tick" aria-hidden="true">✓</span>
           <span class="bk" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18"/></svg></span>
           <h3>Overschrijving met je bank-app</h3><span class="pd" id="payHint">Na je bestelling scan je een QR-code met je bank-app. Op je gsm kopieer je de gegevens met één tik.</span></button>
-        <button type="button" class="opt" data-method="cash" aria-pressed="false" id="cashOpt" hidden><span class="tick" aria-hidden="true">✓</span>
+        <button type="button" class="opt soon" data-method="cash" aria-pressed="false" id="cashOpt" hidden disabled aria-disabled="true"><span class="ribbon">Nog niet beschikbaar</span><span class="tick" aria-hidden="true">✓</span>
           <span class="bk" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg></span>
-          <h3>Cash</h3><span class="pd">Je betaalt Storm cash, buiten de school.</span></button>
+          <h3>Cash</h3><span class="pd">Cash betalen buiten de school kan nog niet. Kies voorlopig de overschrijving.</span></button>
       </div>
       <div class="promo">
         <label class="f" for="promo">Kortingscode</label>
