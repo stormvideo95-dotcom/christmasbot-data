@@ -1,6 +1,37 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { SafeAreaView, View, Text, Pressable, ScrollView, TextInput, Switch, StyleSheet, StatusBar, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { SafeAreaView, View, Text, Pressable, ScrollView, TextInput, Switch, StyleSheet, StatusBar, Alert, KeyboardAvoidingView, Platform, Animated, Easing } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+import * as Haptics from 'expo-haptics';
 import { BotVerbinding } from './ble';
+import { BotMascotte, Voetjes, Rugzak, Vlam, Kalender, Trofee, Moersleutel, Sterretjes } from './tekeningen';
+
+const tik = (soort = 'licht') => { if (Platform.OS === 'web') return; try { (soort === 'succes' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.impactAsync(soort === 'stevig' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light)).catch(() => {}); } catch (e) {} };
+const AnimCircle = Animated.createAnimatedComponent(Circle);
+// getal dat optelt naar zijn nieuwe waarde
+function useTeller(doel, ms = 900) {
+  const [v, setV] = useState(0); const vorig = useRef(0);
+  useEffect(() => {
+    if (doel == null) return; const van = vorig.current, t0 = Date.now(); let raf;
+    const stap = () => { const p = Math.min(1, (Date.now() - t0) / ms); const e = 1 - Math.pow(1 - p, 3); setV(Math.round(van + (doel - van) * e)); if (p < 1) raf = requestAnimationFrame(stap); else vorig.current = doel; };
+    stap(); return () => cancelAnimationFrame(raf);
+  }, [doel]);
+  return v;
+}
+// kaart die zacht omhoog schuift als hij verschijnt
+function Verschijn({ children, vertraging = 0 }) {
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 420, delay: vertraging, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
+  return <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
+}
+// streak: dagen op rij met je doel gehaald (vandaag telt mee als je hem al haalde)
+function berekenStreak(hist, vandaag, doel) {
+  const ok = new Set(hist.filter(([, n]) => n >= doel).map(([d]) => d));
+  const sleutel = x => x.getFullYear() * 10000 + (x.getMonth() + 1) * 100 + x.getDate();
+  let n = 0; const d = new Date();
+  if ((vandaag || 0) >= doel) n++;
+  for (let i = 1; i < 60; i++) { const x = new Date(d); x.setDate(d.getDate() - i); if (ok.has(sleutel(x))) n++; else break; }
+  return n;
+}
 
 const C = { bg: '#EAF2FB', kaart: '#FFFFFF', ink: '#0E1B2B', zacht: '#5E6B7D', lijn: '#D6E2F0', blauw: '#5B8DEF', blauwZacht: '#DCE8FB', groen: '#1F8A4C', rood: '#C0392B' };
 const DAGEN = ['Ma', 'Di', 'Wo', 'Do', 'Vr'];
@@ -23,11 +54,18 @@ const datumVan = d => { const s = String(d); return new Date(Number(s.slice(0, 4
 
 // ---------- kleine bouwstenen ----------
 const Kaart = ({ children, style }) => <View style={[st.kaart, style]}>{children}</View>;
-const Pil = ({ titel, onPress, licht, klein, disabled }) => (
-  <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" style={({ pressed }) => [st.pil, licht && st.pilLicht, klein && st.pilKlein, (pressed || disabled) && { opacity: 0.6 }]}>
-    <Text style={[st.pilTekst, licht && { color: C.ink }, klein && { fontSize: 14 }]}>{titel}</Text>
-  </Pressable>
-);
+function Pil({ titel, onPress, licht, klein, disabled }) {
+  const sc = useRef(new Animated.Value(1)).current;
+  const veer = v => Animated.spring(sc, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 12 }).start();
+  return (
+    <Animated.View style={{ transform: [{ scale: sc }] }}>
+      <Pressable onPressIn={() => veer(0.94)} onPressOut={() => veer(1)} onPress={() => { tik(); onPress && onPress(); }} disabled={disabled} accessibilityRole="button"
+        style={[st.pil, licht && st.pilLicht, klein && st.pilKlein, disabled && { opacity: 0.45 }]}>
+        <Text style={[st.pilTekst, licht && { color: C.ink }, klein && { fontSize: 14 }]}>{titel}</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
 const Label = ({ children }) => <Text style={st.label}>{children}</Text>;
 
 export default function App() {
@@ -47,7 +85,7 @@ export default function App() {
       else if (j.test === 'live') setStappen(j.stappen);
       else if (j.test === 'hist') { setStappen(j.vandaag); setHist(j.dagen || []); }
       else if (j.test === 'rooster') { setLessen(leesRooster(j.r)); setKlas(!!j.klas); }
-      else if (j.test === 'rooster_ok') setMelding(`✓ Rooster opgeslagen op je BOT (${j.lessen} lessen)`);
+      else if (j.test === 'rooster_ok') { tik('succes'); setMelding(`✓ Rooster opgeslagen op je BOT (${j.lessen} lessen)`); }
       else if (j.test === 'klas') setKlas(!!j.aan);
       else if (j.test === 'kalibreer') setMelding('Kalibreren gestart: zet je BOT rechtop op tafel en laat hem los.');
     }, (s, t) => setStatus({ s, t: t || '' }));
@@ -62,6 +100,7 @@ export default function App() {
     <SafeAreaView style={st.app}>
       <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
       <View style={st.kop}>
+        <BotMascotte maat={64} blij={(stappen || 0) >= DOEL} slaapt={!verbonden && status.s !== 'zoeken' && status.s !== 'verbinden'} />
         <View style={{ flex: 1 }}>
           <Text style={st.titel}>{info?.naam || 'STORM-BOT'}</Text>
           <Text style={[st.sub, { color: verbonden ? C.groen : C.zacht }]} numberOfLines={2}>
@@ -74,7 +113,7 @@ export default function App() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={st.inhoud} keyboardShouldPersistTaps="handled">
           {melding ? <Pressable onPress={() => setMelding('')}><Kaart style={{ backgroundColor: C.blauwZacht }}><Text style={st.tekst}>{melding}</Text></Kaart></Pressable> : null}
-          {tab === 'vandaag' && <Vandaag stappen={stappen} lessen={lessen} klas={klas} verbonden={verbonden} />}
+          {tab === 'vandaag' && <Vandaag stappen={stappen} hist={hist} lessen={lessen} klas={klas} verbonden={verbonden} />}
           {tab === 'week' && <Week hist={hist} stappen={stappen} />}
           {tab === 'rooster' && <Rooster lessen={lessen} setLessen={setLessen} klas={klas} verbonden={verbonden}
             setKlas={v => { setKlas(v); stuur(v ? 'KLAS AAN' : 'KLAS UIT'); }}
@@ -85,7 +124,7 @@ export default function App() {
 
       <View style={st.tabs}>
         {[['vandaag', 'Vandaag'], ['week', 'Week'], ['rooster', 'Rooster'], ['bot', 'BOT']].map(([k, t]) => (
-          <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} style={[st.tab, tab === k && st.tabAan]}>
+          <Pressable key={k} onPress={() => { tik(); setTab(k); }} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} style={[st.tab, tab === k && st.tabAan]}>
             <Text style={[st.tabTekst, tab === k && { color: '#fff' }]}>{t}</Text>
           </Pressable>
         ))}
@@ -94,35 +133,82 @@ export default function App() {
   );
 }
 
-function Vandaag({ stappen, lessen, klas, verbonden }) {
-  const [, tik] = useState(0);
-  useEffect(() => { const t = setInterval(() => tik(x => x + 1), 30000); return () => clearInterval(t); }, []);
+function Ring({ p, maat = 190, dik = 18 }) {
+  const r = (maat - dik) / 2, omtrek = 2 * Math.PI * r;
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: p, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [p]);
+  return (
+    <Svg width={maat} height={maat} style={{ transform: [{ rotate: '-90deg' }] }}>
+      <Circle cx={maat / 2} cy={maat / 2} r={r} stroke={C.blauwZacht} strokeWidth={dik} fill="none" />
+      <AnimCircle cx={maat / 2} cy={maat / 2} r={r} stroke={p >= 1 ? '#FFB347' : C.blauw} strokeWidth={dik} fill="none" strokeLinecap="round"
+        strokeDasharray={`${omtrek} ${omtrek}`} strokeDashoffset={a.interpolate({ inputRange: [0, 1], outputRange: [omtrek, 0] })} />
+    </Svg>
+  );
+}
+function Vandaag({ stappen, hist, lessen, klas, verbonden }) {
+  const [, herteken] = useState(0);
+  useEffect(() => { const t = setInterval(() => herteken(x => x + 1), 30000); return () => clearInterval(t); }, []);
   const { nu, straks, m } = lesNu(lessen);
   const p = Math.min(1, (stappen || 0) / DOEL);
+  const teller = useTeller(stappen);
+  const streak = berekenStreak(hist, stappen, DOEL);
+  const gehaald = useRef(false);
+  useEffect(() => { if (p >= 1 && !gehaald.current) { gehaald.current = true; tik('succes'); } }, [p]);
   return (
     <>
-      <Kaart>
-        <Label>Stappen vandaag</Label>
-        <Text style={st.groot}>{stappen == null ? '–' : stappen.toLocaleString('nl-BE')}</Text>
-        <View style={st.balk}><View style={[st.balkVol, { width: `${p * 100}%` }]} /></View>
-        <Text style={st.sub}>{stappen == null ? (verbonden ? 'laden…' : 'verbind met je BOT') : p >= 1 ? 'doel gehaald! 🎉' : `nog ${(DOEL - stappen).toLocaleString('nl-BE')} tot ${DOEL.toLocaleString('nl-BE')}`}</Text>
-      </Kaart>
-      <Kaart>
-        <Label>School</Label>
-        {lessen.length === 0 ? <Text style={st.tekst}>Nog geen rooster. Vul het in bij "Rooster".</Text> : nu ? (
-          <>
-            <Text style={st.middel}>{nu.vak}</Text>
-            <Text style={st.sub}>{nu.lokaal ? `lokaal ${nu.lokaal} · ` : ''}nog {minuten(nu.tot) - m} min</Text>
-            <View style={st.balk}><View style={[st.balkVol, { width: `${100 * (m - minuten(nu.van)) / Math.max(1, minuten(nu.tot) - minuten(nu.van))}%` }]} /></View>
-          </>
-        ) : <Text style={st.middel}>{straks ? 'Pauze / vrij' : 'Geen les meer vandaag'}</Text>}
-        {straks ? <Text style={[st.tekst, { marginTop: 10 }]}>Straks: <Text style={{ fontWeight: '800' }}>{straks.vak}</Text> om {straks.van}{straks.lokaal ? ` in ${straks.lokaal}` : ''}</Text> : null}
-        <View style={[st.chip, { backgroundColor: klas ? C.blauwZacht : '#EEF0F3' }]}><Text style={st.chipTekst}>Klas-stand {klas ? (nu ? 'actief: scherm gedimd' : 'aan') : 'uit'}</Text></View>
-      </Kaart>
+      <Verschijn>
+        <Kaart style={{ alignItems: 'center', paddingVertical: 26 }}>
+          <View style={{ width: 190, height: 190, alignItems: 'center', justifyContent: 'center' }}>
+            <Ring p={p} />
+            <View style={StyleSheet.absoluteFill}><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <Voetjes maat={40} />
+              <Text style={st.groot}>{stappen == null ? '–' : teller.toLocaleString('nl-BE')}</Text>
+              <Text style={st.sub}>{p >= 1 ? 'doel gehaald!' : `van ${DOEL.toLocaleString('nl-BE')}`}</Text>
+            </View></View>
+            <Sterretjes aan={p >= 1} />
+          </View>
+          <Text style={[st.tekst, { marginTop: 14, textAlign: 'center' }]}>
+            {stappen == null ? (verbonden ? 'laden…' : 'Verbind met je BOT om je stappen te zien') : p >= 1 ? 'Topdag! Je BOT is trots op je 🎉' : `Nog ${(DOEL - stappen).toLocaleString('nl-BE')} stappen, dat is ongeveer ${Math.max(1, Math.round((DOEL - stappen) / 100))} minuten wandelen`}
+          </Text>
+        </Kaart>
+      </Verschijn>
+      <Verschijn vertraging={90}>
+        <Kaart style={st.rijKaart}>
+          <Vlam maat={46} aan={streak > 0} />
+          <View style={{ flex: 1 }}>
+            <Text style={st.middel}>{streak} {streak === 1 ? 'dag' : 'dagen'} op rij</Text>
+            <Text style={st.sub}>{streak > 0 ? 'Elke dag je doel = je vlammetje groeit' : 'Haal vandaag je doel om je streak te starten'}</Text>
+          </View>
+        </Kaart>
+      </Verschijn>
+      <Verschijn vertraging={180}>
+        <Kaart>
+          <View style={st.rij}>
+            <View style={{ flex: 1 }}>
+              <Label>School</Label>
+              {lessen.length === 0 ? <Text style={st.tekst}>Nog geen rooster. Vul het in bij "Rooster".</Text> : nu ? (
+                <>
+                  <Text style={st.middel}>{nu.vak}</Text>
+                  <Text style={st.sub}>{nu.lokaal ? `lokaal ${nu.lokaal} · ` : ''}nog {minuten(nu.tot) - m} min</Text>
+                </>
+              ) : <Text style={st.middel}>{straks ? 'Pauze / vrij' : 'Geen les meer vandaag'}</Text>}
+            </View>
+            <Rugzak maat={64} />
+          </View>
+          {nu ? <View style={st.balk}><View style={[st.balkVol, { width: `${100 * (m - minuten(nu.van)) / Math.max(1, minuten(nu.tot) - minuten(nu.van))}%` }]} /></View> : null}
+          {straks ? <Text style={[st.tekst, { marginTop: 12 }]}>Straks: <Text style={{ fontWeight: '800' }}>{straks.vak}</Text> om {straks.van}{straks.lokaal ? ` in ${straks.lokaal}` : ''}</Text> : null}
+          <View style={[st.chip, { backgroundColor: klas ? C.blauwZacht : '#EEF0F3' }]}><Text style={st.chipTekst}>{klas ? (nu ? '🤫 Klas-stand actief' : '🤫 Klas-stand aan') : 'Klas-stand uit'}</Text></View>
+        </Kaart>
+      </Verschijn>
     </>
   );
 }
 
+function Staaf({ hoogte, kleur, vertraging }) {
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: hoogte, duration: 700, delay: vertraging, easing: Easing.out(Easing.back(1.2)), useNativeDriver: false }).start(); }, [hoogte]);
+  return <Animated.View style={[st.staaf, { backgroundColor: kleur, height: a.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]} />;
+}
 function Week({ hist, stappen }) {
   const dagen = useMemo(() => {
     const lijst = hist.map(([d, s]) => ({ d: datumVan(d), s })).sort((a, b) => a.d - b.d).slice(-13);
@@ -130,23 +216,35 @@ function Week({ hist, stappen }) {
     return lijst;
   }, [hist, stappen]);
   const max = Math.max(DOEL, ...dagen.map(x => x.s));
-  const gem = dagen.length ? Math.round(dagen.reduce((a, b) => a + b.s, 0) / dagen.length) : 0;
+  const gem = useTeller(dagen.length ? Math.round(dagen.reduce((a, b) => a + b.s, 0) / dagen.length) : 0);
+  const beste = dagen.reduce((a, b) => (b.s > a.s ? b : a), { s: 0, d: new Date() });
+  const streak = berekenStreak(hist, stappen, DOEL);
   return (
     <>
-      <Kaart>
-        <Label>Laatste {dagen.length} dagen</Label>
-        <View style={st.grafiek}>
-          <View pointerEvents="none" style={[st.doelLijn, { bottom: `${(100 * DOEL) / max}%` }]} />
-          {dagen.map((x, i) => (
-            <View key={i} style={st.kolom}>
-              <View style={[st.staaf, { height: `${Math.max(2, (100 * x.s) / max)}%`, backgroundColor: x.vandaag ? C.ink : x.s >= DOEL ? C.blauw : '#A9C3F2' }]} />
-              <Text style={st.as}>{['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][x.d.getDay()]}</Text>
-            </View>
-          ))}
+      <Verschijn>
+        <Kaart>
+          <Label>Laatste {dagen.length} dagen</Label>
+          <View style={st.grafiek}>
+            <View pointerEvents="none" style={[st.doelLijn, { bottom: `${(100 * DOEL) / max}%` }]} />
+            {dagen.map((x, i) => (
+              <View key={i} style={st.kolom}>
+                <View style={{ flex: 1, width: '100%', justifyContent: 'flex-end' }}>
+                  <Staaf hoogte={Math.max(2, (100 * x.s) / max)} vertraging={i * 45} kleur={x.vandaag ? C.ink : x.s >= DOEL ? C.blauw : '#A9C3F2'} />
+                </View>
+                <Text style={[st.as, x.vandaag && { color: C.ink, fontWeight: '800' }]}>{['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][x.d.getDay()]}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={st.sub}>gemiddeld {gem.toLocaleString('nl-BE')} per dag · streepjes = doel</Text>
+        </Kaart>
+      </Verschijn>
+      <Verschijn vertraging={100}>
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <Kaart style={[st.mini]}><Trofee maat={48} /><Text style={st.middel}>{beste.s.toLocaleString('nl-BE')}</Text><Text style={st.sub}>beste dag</Text></Kaart>
+          <Kaart style={[st.mini]}><Vlam maat={48} aan={streak > 0} /><Text style={st.middel}>{streak}</Text><Text style={st.sub}>{streak === 1 ? 'dag op rij' : 'dagen op rij'}</Text></Kaart>
         </View>
-        <Text style={st.sub}>gemiddeld {gem.toLocaleString('nl-BE')} per dag · stippellijn = doel {DOEL.toLocaleString('nl-BE')}</Text>
-      </Kaart>
-      {hist.length === 0 && <Kaart><Text style={st.tekst}>De geschiedenis begint vanaf vandaag: elke nacht om 0:00 bewaart je BOT de stappen van die dag (30 dagen).</Text></Kaart>}
+      </Verschijn>
+      {hist.length === 0 && <Kaart><Text style={st.tekst}>Je geschiedenis begint vanaf vandaag: elke nacht om 0:00 bewaart je BOT de stappen van die dag (30 dagen).</Text></Kaart>}
     </>
   );
 }
@@ -173,7 +271,7 @@ function Rooster({ lessen, setLessen, klas, setKlas, opslaan, verbonden }) {
       </Kaart>
       <View style={st.dagen}>
         {DAGEN.map((d, i) => (
-          <Pressable key={d} onPress={() => setDag(i + 1)} accessibilityRole="tab" accessibilityState={{ selected: dag === i + 1 }} style={[st.dag, dag === i + 1 && st.dagAan]}>
+          <Pressable key={d} onPress={() => { tik(); setDag(i + 1); }} accessibilityRole="tab" accessibilityState={{ selected: dag === i + 1 }} style={[st.dag, dag === i + 1 && st.dagAan]}>
             <Text style={[st.dagTekst, dag === i + 1 && { color: '#fff' }]}>{d}</Text>
           </Pressable>
         ))}
@@ -188,7 +286,7 @@ function Rooster({ lessen, setLessen, klas, setKlas, opslaan, verbonden }) {
         ))}
       </Kaart>
       <Kaart>
-        <Label>Les toevoegen ({DAGEN[dag - 1]})</Label>
+        <View style={[st.rij, { marginBottom: 6 }]}><View style={{ flex: 1 }}><Label>Les toevoegen ({DAGEN[dag - 1]})</Label></View><Kalender maat={44} /></View>
         <View style={[st.rij, { marginBottom: 10 }]}>
           <TextInput style={[st.invoer, st.uurVak]} value={nieuw.van} onChangeText={v => setNieuw({ ...nieuw, van: v })} placeholder="08:25" keyboardType="numbers-and-punctuation" accessibilityLabel="Begin-uur" />
           <Text style={st.sub}>→</Text>
@@ -209,6 +307,11 @@ function Bot({ info, verbonden, stuur }) {
   );
   return (
     <>
+      <Kaart style={{ alignItems: 'center', backgroundColor: C.blauwZacht }}>
+        <BotMascotte maat={130} blij={!!info?.kalibratie} />
+        <Text style={[st.middel, { marginTop: 8 }]}>{info?.naam || 'STORM-BOT'}</Text>
+        <Text style={st.sub}>{verbonden ? 'is verbonden en voelt zich goed' : 'wacht op je…'}</Text>
+      </Kaart>
       <Kaart>
         <Label>Je BOT</Label>
         {!info ? <Text style={st.tekst}>{verbonden ? 'laden…' : 'Verbind met je BOT om info te zien.'}</Text> : <>
@@ -222,7 +325,7 @@ function Bot({ info, verbonden, stuur }) {
         </>}
       </Kaart>
       <Kaart>
-        <Label>Doen</Label>
+        <View style={[st.rij, { marginBottom: 6 }]}><View style={{ flex: 1 }}><Label>Doen</Label></View><Moersleutel maat={40} /></View>
         <View style={{ gap: 10 }}>
           <Pil titel="Kalibreren starten" onPress={() => stuur('KALIBREER')} disabled={!verbonden} />
           <Pil titel="Les-kaart tonen op de BOT" licht onPress={() => stuur('LESKAART')} disabled={!verbonden} />
@@ -235,13 +338,13 @@ function Bot({ info, verbonden, stuur }) {
 
 const st = StyleSheet.create({
   app: { flex: 1, backgroundColor: C.bg },
-  kop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 8, gap: 12 },
+  kop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: 14, paddingBottom: 4, gap: 12 },
   titel: { fontSize: 28, fontWeight: '800', color: C.ink, letterSpacing: -0.5 },
   sub: { fontSize: 14, color: C.zacht, marginTop: 4 },
   inhoud: { padding: 16, gap: 14, paddingBottom: 30 },
   kaart: { backgroundColor: C.kaart, borderRadius: 28, padding: 20 },
   label: { fontSize: 13, fontWeight: '800', color: C.zacht, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 },
-  groot: { fontSize: 56, fontWeight: '800', color: C.ink, letterSpacing: -1.5 },
+  groot: { fontSize: 40, fontWeight: '800', color: C.ink, letterSpacing: -1.5 },
   middel: { fontSize: 22, fontWeight: '800', color: C.ink },
   tekst: { fontSize: 16, color: C.ink, lineHeight: 22 },
   balk: { height: 12, borderRadius: 6, backgroundColor: C.blauwZacht, overflow: 'hidden', marginTop: 12 },
@@ -262,6 +365,8 @@ const st = StyleSheet.create({
   doelLijn: { position: 'absolute', left: 0, right: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: C.zacht, marginBottom: 15 },
   as: { fontSize: 11, color: C.zacht, marginTop: 4 },
   rij: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rijKaart: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  mini: { flex: 1, alignItems: 'center', gap: 2 },
   dagen: { flexDirection: 'row', gap: 8 },
   dag: { flex: 1, backgroundColor: C.kaart, borderRadius: 99, paddingVertical: 12, alignItems: 'center', minHeight: 44 },
   dagAan: { backgroundColor: C.ink },
