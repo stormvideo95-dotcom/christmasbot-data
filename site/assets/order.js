@@ -194,7 +194,7 @@
   const PRE_DEADLINE = new Date(2026, 11, 5, 23, 59);
   const dots = $('dots'); for (let i = 0; i < STOCK_MAX; i++) dots.insertAdjacentHTML('beforeend', '<i></i>');
   let pay = 'overschrijving';
-  /* school mode: unlocked by the code SCHOOL (or the link /school) */
+  /* school mode: unlocked only by the school link (/school), separate from discount codes */
   let SCHOOL = false, where = '';
   const schoolDel = () => SCHOOL && where === 'school';
   /* delivery area: only Buggenhout (9255) and Laforêt (5550) */
@@ -376,7 +376,7 @@
     const z = zone();
     const order = { model: 'lite', color: S.color, engraving: engName(), card: S.card, card_design: S.cardDesign, card_text: S.cardText, card_to: S.cardTo, card_from: S.cardFrom,
       wrap: S.wrap, wrap_paper: S.paper, customer_name: $('nm').value, email: $('em').value, street: $('st').value, postcode: $('pc').value, city: $('ct').value,
-      discount_code: DISC ? DISC.code : '', payment: SCHOOL && pay === 'cash' ? 'cash' : 'overschrijving',
+      discount_code: DISC ? DISC.code : '', payment: SCHOOL && pay === 'cash' ? 'cash' : 'overschrijving', school_key: SCHOOL ? 'SCHOOL' : '',
       delivery: sd ? 'school' : z ? 'personal' : ship === 'pickup' ? 'bpost_pickup' : 'bpost_home', pickup_point: !sd && ship === 'pickup' && PUDOS[pudo] ? `${PUDOS[pudo].name}, ${PUDOS[pudo].addr}` : '' };
     rpc('cb_place_order', { o: order }).then(res => {
       const wasPre = !!res.preorder;
@@ -428,21 +428,23 @@
   function setSchool(on) { SCHOOL = on; if (!on) { where = ''; press($('schoolOpts'), 'where', ''); } renderDeliv(); }
   let quiet = false;
   function applyPromo() {
-    if (DISC) { DISC = null; setSchool(false); $('promo').value = ''; $('promo').disabled = false; $('promoBtn').textContent = 'Toepassen'; promoMsg(''); update(); return; }
+    if (DISC) { DISC = null; $('promo').value = ''; $('promo').disabled = false; $('promoBtn').textContent = 'Toepassen'; promoMsg(''); update(); return; }
     const code = $('promo').value.trim().toUpperCase(); if (!code) { $('promo').focus(); return; }
     $('promoBtn').disabled = true;
     rpc('cb_check_code', { p_code: code }).then(j => {
       if (!j || !j.valid) { promoMsg('Deze code werkt niet. Kijk hem even na.', 'no'); return; }
+      if (j.kind === 'school') { $('promo').value = ''; promoMsg('✓ Schoolmodus staat aan. Heb je nog een kortingscode? Vul hem hier in.', 'ok'); setSchool(true); if (!quiet) $('schoolBox').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' }); return; }
       DISC = j; $('promo').value = j.code; $('promo').disabled = true; $('promoBtn').textContent = 'Verwijderen';
       promoMsg(`✓ Code ${j.code}: ${discLabel()}` + (j.kind === 'freeship' && zone() ? ' (je levering is al gratis)' : ''), 'ok');
-      setSchool(j.kind === 'school'); update();
-      if (j.kind === 'school' && !quiet) $('schoolBox').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' });
+      update();
     }).catch(() => promoMsg('Even geen verbinding. Probeer het zo nog eens.', 'no')).finally(() => { $('promoBtn').disabled = false; });
   }
   $('promoBtn').addEventListener('click', () => { quiet = false; applyPromo(); });
-  /* a link like /school or /bestellen?code=SCHOOL fills in and applies the code */
-  try { const q = new URLSearchParams(location.search).get('code') || (/^\/school\/?$/i.test(location.pathname) ? 'SCHOOL' : '');
-    if (q && /^[A-Za-z0-9]{3,20}$/.test(q)) { $('promo').value = q.toUpperCase(); quiet = true; applyPromo(); } } catch (e) {}
+  /* the school link (/school) turns on school mode; the discount field stays free for any other code.
+     ?code=XYZ still fills in and applies a normal code (old ?code=SCHOOL links also open school mode) */
+  setTimeout(() => { try { const sp = new URLSearchParams(location.search), q = (sp.get('code') || '').toUpperCase();
+    if (/^\/school\/?$/i.test(location.pathname) || sp.has('school') || q === 'SCHOOL') setSchool(true);
+    if (q && q !== 'SCHOOL' && /^[A-Z0-9]{3,20}$/.test(q)) { $('promo').value = q; quiet = true; applyPromo(); } } catch (e) {} }, 0);
   $('promo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); quiet = false; applyPromo(); } });
   /* ---------- order placed: BOT goes into its box ---------- */
   let animStart = 0, animOn = false;

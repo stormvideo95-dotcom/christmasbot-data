@@ -1,1 +1,1 @@
-{"cleanUrls": true, "redirects": [{"source": "/school", "destination": "/bestellen?code=SCHOOL", "permanent": false}]}
+{"cleanUrls": true, "rewrites": [{"source": "/school", "destination": "/bestellen.html"}]}
