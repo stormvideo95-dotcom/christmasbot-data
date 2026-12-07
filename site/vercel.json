@@ -1,1 +1,1 @@
-{"cleanUrls": true, "rewrites": [{"source": "/school", "destination": "/bestellen.html"}]}
+{"cleanUrls": true, "rewrites": [{"source": "/school", "destination": "/bestellen"}]}
