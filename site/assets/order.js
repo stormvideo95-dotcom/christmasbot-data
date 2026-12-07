@@ -213,7 +213,7 @@
   const SHIP = { pickup: 640, home: 810 };
   function shipCents() { return !schoolDel() && zone() === false && ship ? SHIP[ship] : 0; }
   const BPOST_ETA = '1 à 2 werkdagen na verzending';
-  function etaTxt() { if (schoolDel()) return 'afgegeven op school'; const z = zone(); return z ? z.eta : BPOST_ETA; }
+  function etaTxt() { if (schoolDel()) return 'afgegeven op school binnen 24 à 72 uur'; const z = zone(); return z ? z.eta : BPOST_ETA; }
   function whereTxt() {
     if (schoolDel()) return 'school';
     if (zone() === false && ship === 'pickup' && PUDOS[pudo]) return `afhaalpunt ${PUDOS[pudo].name} (${PUDOS[pudo].addr})`;
@@ -293,7 +293,7 @@
   let DISC = null;
   function discCents() { if (!DISC) return 0; const items = 1999 + (S.card ? 25 : 0) + (S.wrap ? 25 : 0);
     if (DISC.kind === 'percent') return Math.round(items * Math.min(DISC.value, 100) / 100); if (DISC.kind === 'amount') return Math.min(DISC.value, items); return DISC.kind === 'freeship' ? shipCents() : 0; }
-  function discLabel() { return DISC.kind === 'percent' ? `${DISC.value}% korting` : DISC.kind === 'amount' ? `${eur(DISC.value)} korting` : DISC.kind === 'school' ? 'schoolmodus aan. Je kunt hem nu gratis op school laten afgeven' : 'gratis verzending met bpost'; }
+  function discLabel() { return DISC.kind === 'percent' ? `${DISC.value}% korting` : DISC.kind === 'amount' ? `${eur(DISC.value)} korting` : DISC.kind === 'school' ? 'schoolmodus aan. Je kunt hem nu gratis op school laten afgeven en cash betalen' : 'gratis verzending met bpost'; }
   function totalCents() { return 1999 + (S.card ? 25 : 0) + (S.wrap ? 25 : 0) + shipCents() - discCents(); }
   function update() {
     const col = COLORS.find(c => c.id === S.color);
@@ -376,7 +376,7 @@
     const z = zone();
     const order = { model: 'lite', color: S.color, engraving: engName(), card: S.card, card_design: S.cardDesign, card_text: S.cardText, card_to: S.cardTo, card_from: S.cardFrom,
       wrap: S.wrap, wrap_paper: S.paper, customer_name: $('nm').value, email: $('em').value, street: $('st').value, postcode: $('pc').value, city: $('ct').value,
-      discount_code: DISC ? DISC.code : '', payment: 'overschrijving',
+      discount_code: DISC ? DISC.code : '', payment: SCHOOL && pay === 'cash' ? 'cash' : 'overschrijving',
       delivery: sd ? 'school' : z ? 'personal' : ship === 'pickup' ? 'bpost_pickup' : 'bpost_home', pickup_point: !sd && ship === 'pickup' && PUDOS[pudo] ? `${PUDOS[pudo].name}, ${PUDOS[pudo].addr}` : '' };
     rpc('cb_place_order', { o: order }).then(res => {
       const wasPre = !!res.preorder;
